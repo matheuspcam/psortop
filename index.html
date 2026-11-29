@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Pronto Socorro Ortopedia</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmZmZmZmYiLz48cmVjdCB4PSIxMiIgeT0iNiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjUyIiByeD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMWU3YTVhIiBzdHJva2Utd2lkdGg9IjMiLz48bGluZSB4MT0iMjAiIHkxPSIxNyIgeDI9IjMwIiB5Mj0iMTciIHN0cm9rZT0iIzFlN2E1YSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC40NSIvPjxwYXRoIGQ9Ik0yOCAyNmg4djdoN3Y4aC03djdoLTh2LTdoLTd2LThoN3oiIGZpbGw9IiMxZTdhNWEiLz48cGF0aCBkPSJNNDAgMTdsMS44LTQgMS44IDQgNCAxLjgtNCAxLjgtMS44IDQtMS44LTQtNC0xLjh6IiBmaWxsPSIjMWU3YTVhIiBvcGFjaXR5PSIwLjkiLz48bGluZSB4MT0iMjAiIHkxPSI1MiIgeDI9IjQ0IiB5Mj0iNTIiIHN0cm9rZT0iIzFlN2E1YSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC40NSIvPjwvc3ZnPg==">
-<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmZmZmZmYiLz48cmVjdCB4PSIxMiIgeT0iNiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjUyIiByeD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMWU3YTVhIiBzdHJva2Utd2lkdGg9IjMiLz48bGluZSB4MT0iMjAiIHkxPSIxNyIgeDI9IjMwIiB5Mj0iMTciIHN0cm9rZT0iIzFlN2E1YSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC40NSIvPjxwYXRoIGQ9Ik0yOCAyNmg4djdoN3Y4aC03djdoLTh2LTdoLTd2LThoN3oiIGZpbGw9IiMxZTdhNWEiLz48cGF0aCBkPSJNNDAgMTdsMS44LTQgMS44IDQgNCAxLjgtNCAxLjgtMS44IDQtMS44LTQtNC0xLjh6IiBmaWxsPSIjMWU3YTVhIiBvcGFjaXR5PSIwLjkiLz48bGluZSB4MT0iMjAiIHkxPSI1MiIgeDI9IjQ0IiB5Mj0iNTIiIHN0cm9rZT0iIzFlN2E1YSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC40NSIvPjwvc3ZnPg==">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="PS Ortopedia">
@@ -891,6 +891,17 @@
   .torre-card.cor-vermelho { background: #fde3dd; border-left-color: #c0432a; }
   .torre-card.cor-marrom { background: #efe2d0; border-left-color: #8a5a2b; }
   .torre-card.cor-verde { background: #dff3e6; border-left-color: #1e7a5a; }
+  .item-pronto-obs { white-space: pre-wrap; font-size: 12px; line-height: 1.45; color: var(--ink-dim); background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+  .item-pronto-fechado .item-pronto-obs { display: none; }
+  .ramal-lista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .ramal-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--panel-border); border-radius: 10px; background: rgba(255,255,255,.7); }
+  .ramal-item.pendente { border-style: dashed; }
+  .ramal-nome { flex: 1; font-size: 15px; font-weight: 600; word-break: break-word; }
+  .ramal-num { font-size: 18px; font-weight: 800; letter-spacing: .03em; color: var(--accent); }
+  .ramal-item button { background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px; }
+  .ramal-form { display: grid; grid-template-columns: 1fr 110px; gap: 8px; }
+  .ramal-status { font-size: 12px; color: var(--ink-dim); margin-top: 8px; min-height: 16px; }
+  .torre-card.cor-azul { background: #e1ecfb; border-left-color: #2f64b5; }
   .torre-topo { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
   .torre-nome { font-size: 15px; font-weight: 700; word-break: break-word; }
   .torre-num { font-size: 12px; font-weight: 600; color: var(--ink-dim); margin-left: 4px; }
@@ -1673,6 +1684,7 @@
       <button type="button" data-ir="templates"><span class="menu-emoji"><svg class="menu-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>Ver templates</button>
       <button type="button" data-ir="imagem"><span class="menu-emoji"><svg class="menu-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 6v12M9 8h6M8.5 11h7M9 14h6"/></svg></span>VAR</button>
       <button type="button" data-ir="transferir"><span class="menu-emoji"><svg class="menu-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></svg></span>Copia e cola</button>
+      <button type="button" data-ir="ramais"><span class="menu-emoji"><svg class="menu-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Ramais</button>
       <button type="button" data-ir="ias"><span class="menu-emoji"><svg class="menu-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M4.6 6.6l2.1 2.1M17.3 15.3l2.1 2.1M3 12h3M18 12h3M4.6 17.4l2.1-2.1M17.3 8.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg></span>IAs</button>
       <div class="menu-versao" id="menuVersao">Última atualização: carregando...</div>
     </div>
@@ -2037,6 +2049,22 @@
     </div>
   </div>
 
+  <div id="abaRamais" class="oculto">
+    <div class="card">
+      <div class="ramal-lista" id="listaRamais"></div>
+      <span class="label" id="tituloFormRamal">Novo ramal</span>
+      <div class="ramal-form">
+        <input type="text" id="ramalNome" placeholder="Nome (ex: Sala de laudos)">
+        <input type="text" id="ramalNumero" placeholder="Ramal" inputmode="numeric">
+      </div>
+      <div class="transferir-botoes">
+        <button type="button" class="btn-gerar-avulso" id="btnSalvarRamal">💾 Salvar</button>
+        <button type="button" class="btn-recomecar oculto" id="btnCancelarRamal">Cancelar</button>
+      </div>
+      <div class="ramal-status" id="statusRamal">Linha tracejada = mudança salva no site, ainda não passada para o Claude.</div>
+    </div>
+  </div>
+
   <div id="abaIAs" class="oculto">
     <div class="card">
       <span class="label">Saldo</span>
@@ -2268,6 +2296,7 @@
   var abaTransferir = document.getElementById('abaTransferir');
   var abaTorre = document.getElementById('abaTorre');
   var abaIAs = document.getElementById('abaIAs');
+  var abaRamais = document.getElementById('abaRamais');
 
   var TITULOS_SECAO = {
     templates: 'Ver templates',
@@ -2275,6 +2304,7 @@
     cofre: 'Senhas e links',
     imagem: 'VAR',
     transferir: 'Copia e cola',
+    ramais: 'Ramais',
     ias: 'IAs — desempenho e saldo'
   };
 
@@ -2835,12 +2865,13 @@
     abaTransferir.classList.toggle('oculto', aba !== 'transferir');
     abaTorre.classList.toggle('oculto', aba !== 'torre');
     abaIAs.classList.toggle('oculto', aba !== 'ias');
+    abaRamais.classList.toggle('oculto', aba !== 'ramais');
 
     // O cofre tranca sempre que se entra ou sai dele: a senha é pedida a cada abertura.
     trancarCofre();
     if (aba === 'cofre') setTimeout(function() { inputSenhaCofre.focus(); }, 50);
 
-    var ehSecundaria = (aba === 'templates' || aba === 'sugestoes' || aba === 'cofre' || aba === 'imagem' || aba === 'transferir' || aba === 'ias');
+    var ehSecundaria = (aba === 'templates' || aba === 'sugestoes' || aba === 'cofre' || aba === 'imagem' || aba === 'transferir' || aba === 'ias' || aba === 'ramais');
 
     // Nas secoes secundarias, esconde os botoes grandes e mostra a barra de voltar
     navPrincipal.style.display = ehSecundaria ? 'none' : 'grid';
@@ -2853,6 +2884,7 @@
 
     if (aba === 'sugestoes') { carregarSugestoesPendentes(); carregarPainelIAs(); }
     if (aba === 'ias') carregarPainelIAs(true);
+    if (aba === 'ramais') carregarRamais();
     if (aba === 'imagem') carregarStatusIA();
     if (aba === 'torre') torreAbrir();
 
@@ -2909,6 +2941,120 @@
     btn.addEventListener('click', function() { mostrarAba(btn.dataset.ir); });
   });
 
+
+  // --- Ramais (29/11/2026) ---
+  // A lista fixa fica aqui no código. Cada mudança feita no site (novo, mudar, apagar) é salva como uma sugestão
+  // da aba "Ramais" e já aparece na lista (tracejada). Quando as sugestões passam pelo Claude, ele grava a mudança
+  // nesta lista e a sugestão se apaga sozinha.
+  var RAMAIS = [
+    { nome: 'Rússia', numero: '4658' }
+  ];
+  var ramaisPendentes = [];
+  var ramalEditando = null;
+  var listaRamais = document.getElementById('listaRamais');
+  var ramalNome = document.getElementById('ramalNome');
+  var ramalNumero = document.getElementById('ramalNumero');
+  var btnSalvarRamal = document.getElementById('btnSalvarRamal');
+  var btnCancelarRamal = document.getElementById('btnCancelarRamal');
+  var statusRamal = document.getElementById('statusRamal');
+  var tituloFormRamal = document.getElementById('tituloFormRamal');
+  var STATUS_RAMAL_PADRAO = statusRamal.textContent;
+
+  function ramalChave(n) { return String(n || '').trim().toLowerCase(); }
+  function ramalLerSugestao(obs) {
+    var m;
+    if ((m = obs.match(/^ADICIONAR RAMAL:\s*(.+?)\s+—\s+(.+)$/))) return { acao: 'novo', nome: m[1], numero: m[2] };
+    if ((m = obs.match(/^MUDAR RAMAL:\s*(.+?)\s+—\s+(.+?)\s+→\s+(.+?)\s+—\s+(.+)$/))) return { acao: 'mudar', alvo: m[1], nome: m[3], numero: m[4] };
+    if ((m = obs.match(/^APAGAR RAMAL:\s*(.+?)\s+—\s+(.+)$/))) return { acao: 'apagar', alvo: m[1] };
+    return null;
+  }
+  function ramaisAtuais() {
+    var lista = RAMAIS.map(function(r) { return { nome: r.nome, numero: r.numero, pendente: false }; });
+    ramaisPendentes.forEach(function(p) {
+      var i;
+      if (p.acao === 'novo') lista.push({ nome: p.nome, numero: p.numero, pendente: true });
+      else {
+        i = lista.findIndex(function(r) { return ramalChave(r.nome) === ramalChave(p.alvo); });
+        if (i === -1) return;
+        if (p.acao === 'apagar') lista.splice(i, 1);
+        else lista[i] = { nome: p.nome, numero: p.numero, pendente: true };
+      }
+    });
+    return lista.sort(function(a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
+  }
+  function desenharRamais() {
+    var lista = ramaisAtuais();
+    listaRamais.innerHTML = lista.length ? lista.map(function(r, i) {
+      return '<div class="ramal-item' + (r.pendente ? ' pendente' : '') + '"><span class="ramal-nome">' + torreEsc(r.nome) + '</span>' +
+        '<span class="ramal-num">' + torreEsc(r.numero) + '</span>' +
+        '<button type="button" data-ramal-editar="' + i + '" aria-label="Mudar">✏️</button>' +
+        '<button type="button" data-ramal-apagar="' + i + '" aria-label="Apagar">🗑️</button></div>';
+    }).join('') : '<div class="hint">Nenhum ramal ainda.</div>';
+  }
+  function carregarRamais() {
+    desenharRamais();
+    fetch('/api/sugestoes?pin=' + encodeURIComponent(pinAtual), { method: 'GET' })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        ramaisPendentes = (data.itens || []).filter(function(it) { return it.aba === 'Ramais'; })
+          .map(function(it) { return ramalLerSugestao(String(it.observacao || '')); }).filter(Boolean);
+        desenharRamais();
+      }).catch(function() {});
+  }
+  function limparFormRamal() {
+    ramalEditando = null;
+    ramalNome.value = ''; ramalNumero.value = '';
+    tituloFormRamal.textContent = 'Novo ramal';
+    btnCancelarRamal.classList.add('oculto');
+  }
+  function salvarSugestaoRamal(obs, pend) {
+    btnSalvarRamal.disabled = true;
+    statusRamal.textContent = 'Salvando...';
+    return fetch('/api/sugestoes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: pinAtual, aba: 'Ramais', template: '', resultadoGerado: '', observacao: obs, historico: [] })
+    }).then(function(resp) {
+      return resp.json().then(function(data) {
+        if (!resp.ok) { statusRamal.textContent = data.erro || 'Erro ao salvar.'; return; }
+        ramaisPendentes.push(pend);
+        limparFormRamal();
+        desenharRamais();
+        statusRamal.textContent = 'Salvo!';
+        setTimeout(function() { statusRamal.textContent = STATUS_RAMAL_PADRAO; }, 2500);
+      });
+    }).catch(function() { statusRamal.textContent = 'Sem conexão. Tente de novo.'; })
+      .then(function() { btnSalvarRamal.disabled = false; });
+  }
+  btnSalvarRamal.addEventListener('click', function() {
+    var nome = ramalNome.value.trim().replace(/\s+/g, ' ').replace(/—|→/g, '-');
+    var numero = ramalNumero.value.trim().replace(/\s+/g, ' ').replace(/—|→/g, '-');
+    if (!nome || !numero) { statusRamal.textContent = 'Preencha o nome e o ramal.'; return; }
+    if (ramalEditando) {
+      salvarSugestaoRamal('MUDAR RAMAL: ' + ramalEditando.nome + ' — ' + ramalEditando.numero + ' → ' + nome + ' — ' + numero,
+        { acao: 'mudar', alvo: ramalEditando.nome, nome: nome, numero: numero });
+    } else {
+      salvarSugestaoRamal('ADICIONAR RAMAL: ' + nome + ' — ' + numero, { acao: 'novo', nome: nome, numero: numero });
+    }
+  });
+  btnCancelarRamal.addEventListener('click', limparFormRamal);
+  listaRamais.addEventListener('click', function(e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var lista = ramaisAtuais();
+    if (b.dataset.ramalEditar !== undefined) {
+      var r = lista[+b.dataset.ramalEditar];
+      ramalEditando = r;
+      ramalNome.value = r.nome; ramalNumero.value = r.numero;
+      tituloFormRamal.textContent = 'Mudar ramal';
+      btnCancelarRamal.classList.remove('oculto');
+      ramalNome.focus();
+    } else if (b.dataset.ramalApagar !== undefined) {
+      var a = lista[+b.dataset.ramalApagar];
+      if (!window.confirm('Apagar o ramal ' + a.nome + ' (' + a.numero + ')?')) return;
+      salvarSugestaoRamal('APAGAR RAMAL: ' + a.nome + ' — ' + a.numero, { acao: 'apagar', alvo: a.nome });
+    }
+  });
 
   // --- Copia e cola entre aparelhos (29/09/2026) ---
   var textoTransferir = document.getElementById('textoTransferir');
@@ -2967,10 +3113,11 @@
   var TORRE_TURNOS = { '07-19': '07h–19h', '10-22': '10h–22h', '19-07': '19h–07h' };
   var TORRE_ORDEM_TURNOS = ['19-07', '10-22', '07-19'];
   var TORRE_DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-  var TORRE_CORES_DEF = [['vermelho', '🔴', 'Internar'], ['amarelo', '🟡', 'Reavaliar'], ['marrom', '🟤', 'De alta, canetar e fechar'], ['verde', '🟢', 'Resolvido, fechar alta após'], ['', '⚪', 'Sem cor']];
+  // 29/11/2026: sem cor em primeiro, verde em penúltimo e "Mandar p/ De Nucci" por último (sempre lá embaixo de tudo).
+  var TORRE_CORES_DEF = [['', '⚪', 'Sem cor'], ['vermelho', '🔴', 'Internar'], ['amarelo', '🟡', 'Reavaliar'], ['marrom', '🟤', 'De alta, canetar e fechar'], ['verde', '🟢', 'Resolvido, fechar alta após'], ['azul', '🔵', 'Mandar p/ De Nucci']];
   var TORRE_PROMPT_VAR = 'central 3j: arquivar na VAR os pacientes abaixo, sem me perguntar nada. Crie uma linha por paciente (Categoria VAR, Status Pendente, Origem IA): nome no Título, número em Atendimento, só o diagnóstico (segmento e lado) em Diagnóstico, pendências, observação e "quero checar" em Detalhes, data do turno em Data e local em Lista. Se o número de atendimento já estiver na VAR, atualize a linha em vez de duplicar. No fim, responda só "Deu certo" e mostre uma tabela de como ficaram (Título, Atendimento, Diagnóstico, Data, Lista).';
-  var TORRE_LEGENDA = '🔴 Internar · 🟡 Reavaliar · 🟤 De alta, canetar e fechar · 🟢 Resolvido, fechar alta após';
-  var TORRE_RANK_COR = { '': 0, vermelho: 1, amarelo: 2, marrom: 3, verde: 4 };
+  var TORRE_LEGENDA = '🔴 Internar · 🟡 Reavaliar · 🟤 De alta, canetar e fechar · 🟢 Resolvido, fechar alta após · 🔵 Mandar p/ De Nucci';
+  var TORRE_RANK_COR = { '': 0, vermelho: 1, amarelo: 2, marrom: 3, verde: 4, azul: 5 };
   var torre = { itens: [], secao: 'ativo', carregado: false, editando: {}, arquivando: {}, abertos: {}, expandidos: {}, corAberta: {}, chips: {}, timers: {}, novoTurno: false, cfg: torreLerCfg() };
 
   function torreLerCfg() {
@@ -3145,7 +3292,7 @@
       torreEsc(i.nome || '(sem nome)') + (i.numero ? '<span class="torre-num">Nº ' + torreEsc(i.numero) + '</span>' : '') + '</div>';
     if (modo === 'ativo') {
       var grupo = torreGrupoCor(i), pos = grupo.indexOf(i);
-      var corDef = TORRE_CORES_DEF.filter(function(c) { return c[0] === (i.cor || ''); })[0] || TORRE_CORES_DEF[TORRE_CORES_DEF.length - 1];
+      var corDef = TORRE_CORES_DEF.filter(function(c) { return c[0] === (i.cor || ''); })[0] || TORRE_CORES_DEF[0];
       h += '<div class="torre-acoes">' +
         '<select class="torre-ordem" data-campo="posicao" aria-label="Posição na cor">' + grupo.map(function(x, n) { return '<option value="' + n + '"' + (n === pos ? ' selected' : '') + '>' + (n + 1) + '</option>'; }).join('') + '</select>' +
         '<button type="button" class="torre-corbtn" data-torre-acao="cor-abrir" aria-label="Cor: ' + torreEsc(corDef[2]) + '" title="' + torreEsc(corDef[2]) + '">' + corDef[1] + '</button>' +
@@ -5379,6 +5526,12 @@
         {
           "titulo": "Esquema de Insulina",
           "texto": "APLICAR INSULINA REGULAR, SE DEXTRO:\n180-200: 2UI\n201-250: 4UI\n251-300: 6UI\n301-350: 8UI\n351-400: 10UI\n>400: 12 UI INFORMAR EQUIPE MÉDICA"
+        },
+        {
+          "titulo": "Profilaxia de TEV — imobilização de membro inferior",
+          "marcarUm": true,
+          "texto": "- CLEXANE 40MG/0,4ML (USO SUBCUTÂNEO) ______ ____ SERINGAS\nAPLICAR 01 SERINGA VIA SUBCUTÂNEA, NO ABDOME, 01 VEZ AO DIA, DURANTE TODO O PERÍODO DE IMOBILIZAÇÃO E RESTRIÇÃO DE APOIO, ATÉ A REAVALIAÇÃO ORTOPÉDICA.\n\n- XARELTO 10MG (USO ORAL) ______ ____ COMPRIMIDOS\nTOMAR 01 COMPRIMIDO VIA ORAL, 01 VEZ AO DIA, NO MESMO HORÁRIO, DURANTE TODO O PERÍODO DE IMOBILIZAÇÃO E RESTRIÇÃO DE APOIO, ATÉ A REAVALIAÇÃO ORTOPÉDICA.",
+          "obs": "⚠️ Conferir com a aula do congresso antes de usar como padrão.\nQuando indicar: imobilização de membro inferior com restrição de apoio e risco aumentado. O NICE NG89 recomenda considerar heparina de baixo peso molecular conforme o risco; o escore TRiP(cast) ≥ 7 indica profilaxia (estudo CASTING, Lancet Haematol 2024), abaixo de 7 pode-se não prescrever.\nDuração: enquanto durar a imobilização (até a liberação de carga).\nEnoxaparina 40 mg SC 1x/dia é o padrão; com ClCr < 30 mL/min, 20 mg 1x/dia.\nRivaroxabana 10 mg é fora da bula nessa indicação: o PRONOMOS (NEJM 2020) foi em cirurgia ortopédica não maior; o RIVACAST, em trauma imobilizado, está em andamento. Evitar com ClCr < 15 mL/min.\nNão usar com sangramento ativo, plaquetopenia ou anticoagulação já em curso; em cardiopata ou com antiagregante, discutir com a cardiologia (carta em Textos prontos › Cartas)."
         }
       ]
     },
@@ -5460,6 +5613,15 @@
           "titulo": "Retornos São Luiz Guarulhos",
           "marcarUm": true,
           "texto": "- Solicito agendamento de retorno ambulatorial com Dr. Rafael Tavares Correa (CRM 226008/SP, RQE 138699), ortopedista do grupo de ombro, no Hospital São Luiz Guarulhos, às segundas-feiras à tarde, para reavaliação clínica e acompanhamento evolutivo.\n\n- Solicito agendamento de retorno ambulatorial com Dr. Roberto Nakasato De Almeida (CRM 285688/SP, RQE 148882), ortopedista do grupo de mão, no Hospital São Luiz Guarulhos, às sextas-feiras à tarde, para reavaliação clínica e acompanhamento evolutivo.\n\n- Solicito agendamento de retorno ambulatorial com Dr. Deusimar Cristian Dos Santos Gomez (CRM 225732), ortopedista do grupo de coluna, no Hospital São Luiz Guarulhos, às quintas-feiras à tarde, para reavaliação clínica e acompanhamento evolutivo."
+        }
+      ]
+    },
+    {
+      "categoria": "Cartas",
+      "itens": [
+        {
+          "titulo": "Cardiologista — Anticoagulação na imobilização",
+          "texto": "Prezado(a) colega,\n\nEncaminho a paciente em tratamento conservador de fratura do tornozelo com necessidade de imobilização e restrição de apoio/deambulação.\n\nSolicito avaliação cardiológica para análise do risco e benefício do uso de anticoagulante para profilaxia de tromboembolismo venoso durante o período de imobilização, considerando seus antecedentes, medicações em uso e risco de sangramento.\n\nCaso considere a profilaxia indicada, peço a gentileza de orientar a medicação, a dose e a duração do tratamento.\n\nAgradeço pela avaliação e permaneço à disposição.\n\nAtenciosamente."
         }
       ]
     },
@@ -5819,6 +5981,9 @@
 
         var ta = document.createElement('textarea');
         ta.value = item.texto;
+        // Observação do item (29/11/2026): aparece com o item aberto e nunca entra no texto copiado.
+        var obsEl = null;
+        if (item.obs) { obsEl = document.createElement('div'); obsEl.className = 'item-pronto-obs'; obsEl.textContent = item.obs; }
         ta.id = 'pronto_' + catIdx + '_' + itemIdx;
         ta.style.display = 'none';
 
@@ -5897,6 +6062,7 @@
         itemDiv.appendChild(topo);
         if (painelReceita) itemDiv.appendChild(painelReceita.el);
         itemDiv.appendChild(ta);
+        if (obsEl) itemDiv.appendChild(obsEl);
         body.appendChild(itemDiv);
       });
     }
@@ -5938,6 +6104,8 @@
       ['ALIVIUM', 'ibuprofeno'],
       ['PRATIUM', 'paracetamol'],
       ['ONDIF', 'cloridrato de ondansetrona'],
+      ['CLEXANE', 'enoxaparina sódica'],
+      ['XARELTO', 'rivaroxabana'],
       ['DEXA-CITONEURIN', 'dexametasona 4 mg + cianocobalamina 5.000 mcg + piridoxina 100 mg + tiamina 100 mg']
     ];
     var n = String(nome || '').toUpperCase();
