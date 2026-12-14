@@ -1739,6 +1739,10 @@
           <input type="checkbox" id="toggleNaoDeambula" style="width:16px; height:16px; accent-color: var(--accent);">
           <span><span class="rotulo-longo">Não deambula</span><span class="rotulo-curto">Não anda</span></span>
         </label>
+        <label class="toggle-acompanhante oculto" id="labelCasoColega" title="Desmarcado = caso meu">
+          <input type="checkbox" id="toggleCasoColega" style="width:16px; height:16px; accent-color: var(--accent);">
+          <span><span class="rotulo-longo">Caso de colega</span><span class="rotulo-curto">Colega</span></span>
+        </label>
       </div>
     </div>
 
@@ -2947,7 +2951,8 @@
   // da aba "Ramais" e já aparece na lista (tracejada). Quando as sugestões passam pelo Claude, ele grava a mudança
   // nesta lista e a sugestão se apaga sozinha.
   var RAMAIS = [
-    { nome: 'Rússia', numero: '4658' }
+    { nome: 'HSM Santiago - Discutir laudo TC com radiologista (HSM Rússia)', numero: '4658' },
+    { nome: 'HSM Santiago - Sala da TC', numero: '2949' }
   ];
   var ramaisPendentes = [];
   var ramalEditando = null;
@@ -4639,6 +4644,9 @@
   var toggleRelatoCrianca = document.getElementById('toggleRelatoCrianca');
   var toggleRelatoIdoso = document.getElementById('toggleRelatoIdoso');
   var toggleNaoDeambula = document.getElementById('toggleNaoDeambula');
+  // Reavaliação (13/12/2026): "Caso de colega"; desmarcado = caso meu. O texto abre dizendo quem reavalia.
+  var toggleCasoColega = document.getElementById('toggleCasoColega');
+  var labelCasoColega = document.getElementById('labelCasoColega');
   toggleRelatoCrianca.addEventListener('change', function() { if (toggleRelatoCrianca.checked) toggleRelatoIdoso.checked = false; });
   toggleRelatoIdoso.addEventListener('change', function() { if (toggleRelatoIdoso.checked) toggleRelatoCrianca.checked = false; });
   function valorAcompanhante() {
@@ -4765,6 +4773,8 @@
       btn.classList.add('active');
       tipoAtendimento = btn.dataset.tipo;
       document.getElementById('blocoRetorno').classList.toggle('oculto', tipoAtendimento !== 'retorno');
+      labelCasoColega.classList.toggle('oculto', tipoAtendimento !== 'reavaliacao');
+      if (tipoAtendimento !== 'reavaliacao') toggleCasoColega.checked = false;
       atualizarEncaminhar();
 
       if (tipoAtendimento === 'reavaliacao') {
@@ -5140,6 +5150,7 @@
       dataHoje: new Date().toLocaleDateString('pt-BR'),
       acompanhante: valorAcompanhante(),
       naoDeambula: toggleNaoDeambula.checked,
+      casoColega: tipoAtendimento === 'reavaliacao' && toggleCasoColega.checked,
       exameAmbulatorial: (tipoAtendimento === 'completo' && subCompleto === 'cronico') ? exameCasaSel : '',
       encaminhamentos: encaminhamentosSel.slice(),
       recusaOperar: recusaOperarSel,
@@ -5349,6 +5360,7 @@
     toggleRelatoCrianca.checked = false;
     toggleRelatoIdoso.checked = false;
     toggleNaoDeambula.checked = false;
+    toggleCasoColega.checked = false;
     limparExameCasa();
     imagensExame.limpar();
     limparCardsAtendimento();
@@ -5371,6 +5383,7 @@
     tipoBtns.forEach(function(b) { b.classList.remove('active'); });
     document.querySelector('.tipo-btn[data-tipo="inicial"]').classList.add('active');
     tipoAtendimento = 'inicial';
+    labelCasoColega.classList.add('oculto');
     subCompleto = 'trauma';
     limparEncaminhar();
     encaminharBox.classList.add('oculto');

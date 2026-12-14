@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: 'Método não permitido' });
   }
 
-  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao } = req.body;
+  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega } = req.body;
   // Recusa escrita nos dados ("se recusa a operar") vale como o botão marcado (29/11/2026, sugestão 4).
   const recusaOperar = recusaBotao === true || recusaCirurgiaNosDados(`${dadosCaso || ''}\n${instrucaoAjuste || ''}`);
 
@@ -126,7 +126,7 @@ export default async function handler(req, res) {
     }
 
     if (!ehMensagem && !ehAvulso) {
-      texto = posProcessarProntuario(texto, { tipoAtendimento, acompanhante, dadosCaso, atendimentoInicial, extra, instrucaoAjuste, exameAmbulatorial, ehAjuste, temImagens: Array.isArray(imagens) && imagens.length > 0, ehEvolucao: String(template || '').split('+').map(x => x.trim()).includes('ev'), template, recusaOperar });
+      texto = posProcessarProntuario(texto, { tipoAtendimento, acompanhante, dadosCaso, atendimentoInicial, extra, instrucaoAjuste, exameAmbulatorial, ehAjuste, temImagens: Array.isArray(imagens) && imagens.length > 0, ehEvolucao: String(template || '').split('+').map(x => x.trim()).includes('ev'), template, recusaOperar, naoDeambula: naoDeambula === true, casoColega: casoColega === true });
     } else texto = ehMensagem ? posProcessarMensagem(preposicaoDoSegmento(texto), `${dadosCaso || ''}\n${instrucaoAjuste || ''}`, dataHoje) : preposicaoDoSegmento(corrigirIngles(texto));
     if (!ehAjuste && !ehMensagem && !ehAvulso && tipoAtendimento === 'retorno') {
       texto = garantirTempoDoTrauma(texto, template, `${atendimentoInicial || ''}${SEP_DADOS}${dadosCaso || ''}`, dataHoje);
@@ -205,6 +205,8 @@ function posProcessarProntuario(texto, ctx) {
   t = telefoneComQuemAtende(t, ctx.dadosCaso);
   t = exameDaTorcaoDoTornozelo(t, fontes);
   t = cicatrizDeCirurgiaPrevia(t, fontes);
+  t = escoriacaoInformadaNoExame(t, fontes);
+  t = cadeiraDeRodasDoRegistroAnterior(t, ctx, fontes);
   t = acompanhanteSoSeInformado(t, ctx.acompanhante, fontes);
   if (ctx.tipoAtendimento === 'inicial') t = condutaInicialSemOrientacaoDeAlta(t);
   t = removerNegaTraumaSeHouveTrauma(t);
@@ -243,7 +245,11 @@ function posProcessarProntuario(texto, ctx) {
   t = removerTelefoneSemNumero(t);
   t = moverLinhasDeTempoParaAposHistoria(t);
   t = pedidosSoComSigla(t);
+  t = semPedirRxJaAvaliado(t, ctx);
+  t = ladoComoNosDados(t, `${fontes}\n${ctx.extra || ''}`);
+  t = semAvisoDeImobilizacaoSemImobilizacao(t, fontes);
   t = apSemNegarAlergiaInformada(t);
+  t = linhaDeQuemReavalia(t, ctx);
   return t.replace(/^\s+/, '')
     // Primeira palavra após "AP:", "QD:", "HDA:" ou "HPMA:" em minúscula
     // (só quando é palavra comum: maiúscula seguida de minúscula — preserva siglas como "PO", "TC").
@@ -253,6 +259,91 @@ function posProcessarProntuario(texto, ctx) {
     // Palavras em inglês / trocas já observadas nas saídas do modelo
     .replace(/\blimitations\b/gi, 'limitações')
     .replace(/fases internas/gi, 'fases iniciais');
+}
+
+// ===== Correções de 13/12/2026 (lote de sugestões 29/11–13/12) =====
+
+// Sugestão 1: escoriação informada sai no exame com o local, no lugar de "sem escoriações".
+function escoriacaoInformadaNoExame(texto, fontes) {
+  const f = String(fontes || '');
+  const m = f.match(/escoria[çc][ãa]o(?:es)?\s+(?:em|no|na|nos|nas)\s+([^\n.,;\-–]+)/i);
+  if (!m || /\bsem\s+escoria/i.test(m[0])) return texto;
+  const linhas = String(texto).split('\n');
+  const iEx = linhas.findIndex(l => /^\s*EXAME F[ÍI]SICO/i.test(l));
+  if (iEx === -1) return texto;
+  let fim = linhas.length;
+  for (let i = iEx + 1; i < linhas.length; i++) { if (linhas[i].trim() === '') { fim = i; break; } }
+  if (linhas.slice(iEx + 1, fim).some(l => /^\s*Escoria/i.test(l))) {
+    return linhas.filter((l, i) => !(i > iEx && i < fim && /^\s*Sem les[õo]es cut[âa]neas/i.test(l))).join('\n');
+  }
+  const prep = (m[0].match(/\s(em|no|na|nos|nas)\s/i) || [, 'em'])[1].toLowerCase();
+  const local = m[1].trim().toLowerCase().replace(/\s+(?:sem|com)\b.*$/, '');
+  const linha = `Escoriação ${prep} ${local}, em bom aspecto, sem sinais flogísticos ou demais sinais de alarme.`;
+  const iSem = linhas.findIndex((l, i) => i > iEx && i < fim && /^\s*Sem les[õo]es cut[âa]neas/i.test(l));
+  if (iSem !== -1) linhas[iSem] = linha; else linhas.splice(iEx + 2, 0, linha);
+  return linhas.join('\n');
+}
+
+// Sugestões 15–16: sem o botão "Não deambula", a cadeira de rodas dos dados ou do atendimento anterior vale para hoje,
+// a não ser que os dados de hoje digam que o paciente anda.
+function cadeiraDeRodasDoRegistroAnterior(texto, ctx, fontes) {
+  if (ctx.naoDeambula) return texto;
+  if (!/cadeira de rodas/i.test(fontes)) return texto;
+  if (/\b(deambula\w*|andando|anda\s+sem|marcha\s+(?:livre|normal|preservada))\b/i.test(String(ctx.dadosCaso || '').replace(/n[ãa]o\s+deambul\w*/gi, ''))) return texto;
+  return String(texto).replace(/^(\s*Paciente em [^\n]*?),\s*deambulando\.\s*$/im, '$1, em cadeira de rodas.');
+}
+
+// Sugestões 6 e 15: RX de hoje já avaliado no EM TEMPO não volta a ser pedido na CONDUTA.
+function semPedirRxJaAvaliado(texto) {
+  const t = String(texto || '');
+  const linhas = t.split('\n');
+  const iEm = linhas.findIndex(l => /^\s*EM TEMPO\s*:?\s*$/i.test(l));
+  const iCond = linhas.findIndex(l => /^\s*CONDUTA\s*:?\s*$/i.test(l));
+  if (iEm === -1 || iCond === -1 || iCond < iEm) return t;
+  const emTempo = linhas.slice(iEm + 1, iCond).join(' ');
+  // Só o RX de hoje: "Avalio radiografias atuais/de hoje" ou sem data; RX antigo com data não conta.
+  const frases = emTempo.split(/(?<=\.)\s+/).filter(x => /\bAvalio\b[^.]*\b(radiograf|RX\b)/i.test(x));
+  if (!frases.some(x => /atua|hoje/i.test(x) || !/\b\d{1,2}\/\d{1,2}\b/.test(x))) return t;
+  return linhas.map((l, i) => {
+    if (i <= iCond) return l;
+    if (/^\s*Solicit(?:o|ad[oa]s?)\s+RX\.\s*$/i.test(l)) return null;
+    return l.replace(/^(\s*Solicit(?:o|ad[oa]s?)\s+)RX\s+e\s+/i, '$1');
+  }).filter(l => l !== null).join('\n');
+}
+
+// Sugestões 15–16: lado trocado. Se os dados só falam de um lado, o texto não pode citar o outro.
+function ladoComoNosDados(texto, fontes) {
+  const f = String(fontes || '');
+  if (/bilateral|ambos|ambas/i.test(f)) return texto;
+  const SEG = '(?:joelho|tornozelo|ombro|punho|m[ãa]o|p[ée]|quadril|cotovelo|perna|coxa|bra[çc]o|antebra[çc]o|dedo|h[áa]lux|t[íi]bia|f[êe]mur|f[íi]bula|clav[íi]cula|calc[âa]neo|acet[áa]bulo|il[íi]aco|plat[ôo]|mal[ée]olo|tnz|mmii|mmss)';
+  const temDir = /direit/i.test(f) || /\b(?:MID|MSD)\b/i.test(f) || new RegExp(`${SEG}\\s+D\\b`, 'i').test(f);
+  const temEsq = /esquerd/i.test(f) || /\b(?:MIE|MSE)\b/i.test(f) || new RegExp(`${SEG}\\s+E\\b`, 'i').test(f);
+  if (temDir === temEsq) return texto;
+  const trocar = (s, de, para) => s.replace(new RegExp(`\\b${de}(o|a|os|as)\\b`, 'gi'), (m, fl) => {
+    const r = para + fl;
+    return m === m.toUpperCase() ? r.toUpperCase() : (m[0] === m[0].toUpperCase() ? r.charAt(0).toUpperCase() + r.slice(1) : r);
+  });
+  return temDir ? trocar(String(texto), 'esquerd', 'direit') : trocar(String(texto), 'direit', 'esquerd');
+}
+
+// Sugestões 15–16: aviso de início da imobilização só quando há imobilização.
+function semAvisoDeImobilizacaoSemImobilizacao(texto, fontes) {
+  if (/gess|\btala\b|robofoot|[óo]rtese|tipoia|tipóia|imobiliz|\bbota\b|colar\s+cervical|\bbrace\b|velpeau|enfaixamento|esparadrap|splint|sling/i.test(String(fontes || ''))) return texto;
+  return String(texto).split('\n').filter(l => !/^\s*⚠️\s*In[íi]cio da imobiliza[çc][ãa]o n[ãa]o informado/i.test(l)).join('\n').replace(/^\s*\n/, '');
+}
+
+// Sugestão 3: na reavaliação, o texto abre dizendo quem reavalia (sem marcar = caso meu).
+const LINHA_REAVALIO_MEU = 'Reavalio paciente previamente atendido por mim nesta unidade.';
+const LINHA_REAVALIO_COLEGA = 'Reavalio paciente previamente atendido por outro colega da equipe, assumindo o caso nesta reavaliação.';
+function linhaDeQuemReavalia(texto, ctx) {
+  if (ctx.tipoAtendimento !== 'reavaliacao') return texto;
+  const linha = ctx.casoColega ? LINHA_REAVALIO_COLEGA : LINHA_REAVALIO_MEU;
+  const linhas = String(texto || '').split('\n').filter(l => !/^\s*Reavalio paciente previamente atendido/i.test(l));
+  let i = 0;
+  while (i < linhas.length && (/^\s*⚠️/.test(linhas[i]) || linhas[i].trim() === '')) i++;
+  const antes = linhas.slice(0, i).filter(l => l.trim() !== '');
+  const resto = linhas.slice(i);
+  return (antes.length ? antes.join('\n') + '\n\n' : '') + linha + '\n\n' + resto.join('\n');
 }
 
 // ===== Correções de 29/11/2026 (lote de sugestões 08/11–29/11) =====
@@ -1011,10 +1102,11 @@ function exameDaTorcaoDoTornozelo(texto, fontes) {
   const iEx = linhas.findIndex(l => /^\s*EXAME F[ÍI]SICO/i.test(l));
   if (iEx === -1) return t;
   const fimDe = () => { for (let i = iEx + 1; i < linhas.length; i++) { if (linhas[i].trim() === '') return i; } return linhas.length; };
-  const dor = linhas.slice(iEx + 1, fimDe()).filter(l => /^\s*Dor à palpação/i.test(l)).join(' ');
-  const doiFibula = /f[íi]bula/i.test(dor);
+  // 13/12/2026: "Edema e dor à palpação..." também é linha de dor; "talofibular" não é a fíbula proximal.
+  const dor = linhas.slice(iEx + 1, fimDe()).filter(l => /dor (?:à|a) palpa[çc][ãa]o/i.test(l) && !/^\s*(Indolor|Sem dor)/i.test(l)).join(' ');
+  const doiFibula = /\bf[íi]bula\b/i.test(dor);
   const doiMeta = /metatars|5[ºo°]?\s*meta/i.test(dor);
-  const doiTornozelo = /tornozelo|mal[ée]olo/i.test(dor);
+  const doiTornozelo = /tornozelo|mal[ée]olo|talofibular|calc[âa]neofibular|\bTFLA\b|\bLTFA\b|deltoide|sindesmose|tibiofibular/i.test(dor);
   const itens = [];
   if (!doiFibula) itens.push('da fíbula proximal');
   if (!doiMeta) itens.push('da base do 5º metatarso');
@@ -1074,6 +1166,11 @@ function cicatrizDeCirurgiaPrevia(texto, fontes) {
   let fim = linhas.length;
   for (let i = iEx + 1; i < linhas.length; i++) { if (linhas[i].trim() === '') { fim = i; break; } }
   const bloco = linhas.slice(iEx + 1, fim).join('\n');
+  const reCirurgia0 = /cirurgi|operou|operad[oa]|p[óo]s-?operat|\bPO\b|reconstru[çc][ãa]o|osteoss[ií]ntese|artroplast|pr[óo]tese|ligamentoplast|artroscopi/i;
+  // 13/12/2026: sem cirurgia nos dados, a linha da ferida operatória sai (o modelo a inventou num caso de escoriação).
+  if (/ferida operat[óo]ria/i.test(bloco) && !String(fontes || '').split(/[\n.;,]/).some(l => reCirurgia0.test(l) && !/nega\s+cirurgi|sem\s+cirurgi|n[ãa]o\s+(?:foi\s+)?operad/i.test(l))) {
+    return linhas.filter((l, i) => !(i > iEx && i < fim && /^\s*Ferida operat[óo]ria/i.test(l))).join('\n');
+  }
   if (/ferida operat[óo]ria|cicatriz|deisc[êe]ncia/i.test(bloco)) return t;
   const reCirurgia = /cirurgi|operou|operad[oa]|p[óo]s-?operat|\bPO\b|reconstru[çc][ãa]o|osteoss[ií]ntese|artroplast|pr[óo]tese|ligamentoplast|artroscopi/i;
   const linhasFonte = String(fontes || '').split(/[\n.;,]/).filter(l => reCirurgia.test(l) && !/nega\s+cirurgi|sem\s+cirurgi|n[ãa]o\s+(?:foi\s+)?operad/i.test(l));
@@ -1162,7 +1259,9 @@ function retornoClinicoERadiologico(texto) {
   const t = String(texto || '');
   const temImagem = /^\s*Avalio\s+(?:a\s+)?(?:radiograf|tomograf|resson|ultrass|RX|TC|RM|USG)/im.test(t) || /Solicit\w*\s+(?:RX|RM|TC|radiograf|tomograf|resson)/i.test(t);
   if (!temImagem) return t;
-  return t.split('\n').map(l => (/retorno/i.test(l) && !/imediato/i.test(l)) ? l.replace(/reavalia[çc][ãa]o cl[íi]nica(?!\s+e\s+radiol)/i, 'reavaliação clínica e radiológica') : l).join('\n');
+  return t.split('\n').map(l => (/retorno/i.test(l) && !/imediato/i.test(l)) ? l.replace(/reavalia[çc][ãa]o cl[íi]nica(?!\s+e\s+radio)/i, 'reavaliação clínica e radiológica') : l).join('\n')
+    .replace(/(cl[íi]nica)\s+e\s+radiogr[áa]fica/gi, '$1 e radiológica')
+    .replace(/radiol[óo]gica\s+e\s+radiogr[áa]fica|radiogr[áa]fica\s+e\s+radiol[óo]gica/gi, 'radiológica');
 }
 
 // Pedido de exame só com a sigla, sem segmento e sem lado (18/10/2026): "Solicito RX.", "Solicito RM ambulatorialmente.", "Solicito RX e TC.".
@@ -1215,6 +1314,7 @@ function condutaInicialSemOrientacaoDeAlta(texto) {
 // O modelo leve às vezes "vaza" pontuação chinesa/japonesa ou corta palavra no meio (ex: "pronto-sor、").
 function limparCaracteresEstranhos(texto) {
   return texto
+    .replace(/pronto[-\s]*(?:so[-\s]+)+socorro/gi, 'pronto-socorro')
     .replace(/pronto-so[a-zç]{0,4}(?=[、。，\s,.;]|$)/gi, m => /pronto-socorro/i.test(m) ? m : 'pronto-socorro')
     .replace(/[、，]/g, ', ')
     .replace(/[。]/g, '. ')
@@ -1249,6 +1349,7 @@ function corrigirEspanholETipos(texto) {
   return corrigirIngles(texto)
     .replace(/\b(\p{L}+)ción\b/gu, '$1ção')
     .replace(/\b(\p{L}+)ciones\b/gu, '$1ções')
+    .replace(/\b([a-zà-ÿ]{3,})ales\b/g, (m, r) => r + 'ais')
     .replace(/\badecuad/gi, m => m[0] === 'A' ? 'Adequad' : 'adequad')
     .replace(/\btolerorad/gi, 'tolerad')
     .replace(/\s+$/, '')
@@ -2103,7 +2204,10 @@ function regrasDocumentacao() {
 - SINTOMA NÃO INFORMADO NÃO ENTRA NA HISTÓRIA: edema, limitação funcional, piora ao apoio, irradiação etc. só entram na história se o médico informou. Se o exame atual diz "ADM preservada" ou "sem edema", a história não pode citar edema nem limitação funcional.
 - SIGLA NÃO RECONHECIDA: se uma sigla ou abreviação do médico não estiver no glossário nem for inequívoca pelo contexto, NÃO invente significado nem escreva palavra parecida (ex: "bulus"): omita aquela informação e sinalize no topo com aviso curto (ex: "⚠️ Sigla BPP não interpretada").
 - TELEFONE SÓ SE HOUVER NÚMERO: a linha "Telefone para contato:" só existe se o médico informou um número. Nunca escreva essa linha só com nomes de acompanhantes ou sem número.
-- DEAMBULAÇÃO x REGISTRO INICIAL: o botão de deambulação e os DADOS DA AVALIAÇÃO ATUAL definem a primeira linha do EXAME FÍSICO de hoje. Se o registro do atendimento inicial cita cadeira de rodas, isso é história anterior (pode aparecer como "atendida inicialmente em cadeira de rodas") e não muda o exame de hoje.
+- DEAMBULAÇÃO x REGISTRO INICIAL (mudado em 13/12/2026): se o botão "Não deambula" está marcado, o paciente não deambula. Se não está marcado e os dados ou o atendimento anterior citam cadeira de rodas, o exame de hoje diz "em cadeira de rodas", a não ser que os dados de hoje digam que o paciente anda.
+- ATENDIMENTO ANTERIOR NO RETORNO (13/12/2026): ao resumir o atendimento anterior na HDA, registre só a data, o que foi definido (diagnóstico confirmado) e o plano; hipóteses com "?" (ex: "fx sem desvio platô?") e detalhes do exame anterior não entram. Glossário: "plato"/"platô" = platô tibial (nunca pelve). O lado é exatamente o dos dados: nunca troque direito por esquerdo.
+- ESCORIAÇÃO NÃO É FERIDA OPERATÓRIA (13/12/2026): escoriação informada vira "Escoriação em [local], em bom aspecto, sem sinais flogísticos ou demais sinais de alarme."; "Ferida operatória prévia" só existe com cirurgia prévia informada.
+- RX JÁ AVALIADO (13/12/2026): se o EM TEMPO avalia o RX de hoje, a CONDUTA não pede RX de novo.
 - EXAME FÍSICO SEMPRE COMPLETO, MESMO COM IMOBILIZAÇÃO (pedido do médico, 29/09/2026; substitui a regra de 28/09 que reduzia o exame): com gesso, tala, robofoot, órtese ou curativo, o EXAME FÍSICO sai com TODAS as linhas padrão do modelo, como em qualquer atendimento. Acrescente logo após a primeira linha uma linha com o estado da imobilização (ex: "Robofoot íntegro e bem adaptado, sem pontos de pressão."), e troque só as linhas contraditas pelo que o médico informou.
 - SÍNCOPE É PERDA DE CONSCIÊNCIA (29/09/2026): se a história tem síncope ou desmaio, nunca escreva \"Nega perda de consciência\". Registre a síncope na história e mantenha só as demais negativas.
 - AVALIAÇÃO DE OUTRA EQUIPE PEDIDA = SOLICITADA (29/09/2026): \"aval da clínica\", \"pedir avaliação da clínica/cardio/neuro\" → \"Solicitada avaliação da clínica médica devido ao quadro de síncope.\". Só escreva \"Realizada avaliação...\" se o médico disser que a outra equipe já avaliou.
