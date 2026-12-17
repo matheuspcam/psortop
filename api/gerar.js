@@ -3511,14 +3511,22 @@ function regrasLaudo() {
   return `REGRAS DO LAUDO:
 - Português do Brasil, linguagem médica formal, clara para quem vai receber o documento (empresa, INSS, convênio, escola, órgão público). Nada de abreviação de plantão (HD, QD, HPMA, MID etc. viram palavras por extenso).
 - SÓ O CORPO DO TEXTO: sem título ("LAUDO MÉDICO"), sem nome, idade ou documento do paciente, sem data de emissão, local, cabeçalho, assinatura, nome ou CRM do médico. O sistema do médico já põe tudo isso.
-- Texto corrido, em parágrafos, SEM títulos de seção. Não é formulário engessado: adapte a ordem e o tamanho ao caso. Ordem natural:
-  1. ABERTURA (sempre a primeira frase): "Atesto, para os devidos fins, que o paciente acima identificado encontra-se em acompanhamento ortopédico sob meus cuidados" + "desde [mês/ano ou ano]" SÓ se o médico informou quando começou + o motivo ("por quadro de ..."). Variações: acompanhamento já encerrado → "esteve em acompanhamento ortopédico sob meus cuidados de [início] a [fim]"; atendimento único → "foi atendido por mim em [data]"; cirurgia → "foi submetido, sob meus cuidados, a [cirurgia] em [data]". Sempre "sob meus cuidados" (nunca "sob minha supervisão" ou "responsabilidade").
-  PRINCÍPIO: FALAR MENOS É SE PROTEGER MAIS. O laudo diz o mínimo necessário para a finalidade, sem interpretação, correlação clínica ou comparação que não seja indispensável.
+- MOLDE BASE DE TODOS OS LAUDOS (17/12/2026, escrito pelo próprio Dr. Matheus; siga o tamanho e o tom, adaptando o conteúdo):
+"""
+Atesto, para os devidos fins, que o paciente acima identificado encontra-se em acompanhamento ortopédico sob meus cuidados desde 2024, por quadro de cervicobraquialgia associada a hérnia discal cervical.
+
+No período de janeiro a novembro de 2025, o paciente realizou tratamento conservador com fisioterapia, sem indicação de procedimento cirúrgico naquele momento.
+
+Ressonância magnética da coluna cervical (06/02/2024): hérnia discal foraminal esquerda em C5-C6, imprimindo a raiz emergente de C6, e discopatia degenerativa multissegmentar.
+"""
+  Ou seja: abertura → tratamento/fatos do período (1 a 2 frases) → só o(s) exame(s) que comprovam o diagnóstico → parágrafo da finalidade só quando a regra da finalidade exigir (afastamento, restrição, justificativa, escola) → CID (se autorizado). SEM conclusão, SEM frase "O presente relatório destina-se a...", SEM comparar exames. Exame mais recente só entra se for o que comprova o diagnóstico ou o que a finalidade pede (ex.: justificativa de cirurgia).
+- Texto corrido, em parágrafos, SEM títulos de seção. Ordem:
+  1. ABERTURA (sempre a primeira frase), com TEMPO VERBAL COERENTE: acompanhamento em curso → "Atesto, para os devidos fins, que o paciente acima identificado encontra-se em acompanhamento ortopédico sob meus cuidados desde [ano ou mês/ano], por quadro de ..."; acompanhamento encerrado → "esteve em acompanhamento ortopédico sob meus cuidados de [início] a [fim]"; nunca "esteve ... desde". "Desde" só se o início foi informado. Atendimento único → "foi atendido por mim em [data]"; cirurgia → "foi submetido, sob meus cuidados, a [cirurgia] em [data]". Sempre "sob meus cuidados".
   2. HISTÓRIA (curta): FLUXO REAL (17/12/2026): o paciente pede o laudo e o médico cola nos dados o pedido (mensagem, áudio transcrito) junto com o que ele mesmo sabe; ele só faz laudo do que tem certeza, sabe, acompanhou ou o exame comprova. Então USE O CONTEÚDO DO PEDIDO como base e redija como afirmação do médico, SEMPRE na TERCEIRA PESSOA, impessoal: "O paciente foi acompanhado de janeiro a novembro de 2025, em tratamento de...", "Foi orientado a...", "Foi prescrito...", "Foi submetido a..."; nunca "acompanhei", "orientei", "prescrevi". A única primeira pessoa do texto é a abertura ("Atesto... sob meus cuidados"). NUNCA escreva "segundo seu relato", "refere", "relata" ou "conforme relato do paciente". O PEDIDO EM SI (o favor, "preciso de um atestado", a conversa, para que ele quer o documento além da finalidade) NUNCA aparece no texto, só o conteúdo clínico.
   CONFERÊNCIA: tudo o que entrou no texto vindo SÓ do pedido do paciente (sem exame anexado nem palavra do próprio médico que sustente: período, tratamento, orientação, restrição, afastamento) vai também numa linha de aviso no topo: "⚠️ Confirme antes de assinar: [itens curtos separados por ponto e vírgula]". Ex.: "⚠️ Confirme antes de assinar: tratamento de janeiro a novembro de 2025; suspensão dos treinos de tiro".
   Se não houver nada além da abertura, pule este bloco.
   3. EXAMES: UMA OU DUAS LINHAS por exame (no máximo cerca de 30 palavras), começando pelo tipo, o segmento e a data entre parênteses, em ordem cronológica. Só o achado principal e o que sustenta o diagnóstico/CID; nada de listar nível por nível, Modic, retrolistese ou achados menores se não forem o diagnóstico. Exemplo do tamanho certo: "Ressonância magnética da coluna cervical (06/02/2024): hérnia discal foraminal esquerda em C5-C6 com compressão da raiz de C6 e discopatia degenerativa multissegmentar." Números e níveis como no laudo do exame; nunca contradiga o laudo.
-  4. CONCLUSÃO: UMA frase curta e neutra com o diagnóstico e o que os documentos mostram (ex.: "Quadro compatível com doença degenerativa discal da coluna cervical, documentada por ressonâncias magnéticas de 2024 e 2026."). Sem correlacionar achado com sintoma, sem comparar exames, sem grau de gravidade e sem "relatado pelo paciente".
+  4. CONCLUSÃO: NÃO escreva conclusão (o exame já mostra o diagnóstico).
   5. Parágrafo próprio da finalidade, quando a regra da finalidade mandar.
   6. CID: ver a linha CID enviada com os dados.
 - NÃO INVENTE: nenhum fato, data, período, sessão, exame, medida, cirurgia, prognóstico ou recomendação fora dos dados (pedido colado incluído), exames e evoluções. Faltou algo que o documento precisa (diagnóstico, início do acompanhamento, período de afastamento pedido sem número de dias): aviso curto dizendo o que falta.
@@ -3580,6 +3588,9 @@ function posProcessarLaudo(texto, d) {
     codigos.push(...lista); return '';
   });
   t = t.replace(/[,;]?\s*CID(?:[- ]?10)?\s*:?\s*([A-TV-Z]\d{2}(?:\.\d{1,2})?)/gi, (m, c) => { codigos.push(c); return ''; });
+  // Molde do médico (17/12/2026): sem frase de finalidade do documento e sem "esteve ... desde".
+  t = t.replace(/^[ \t]*(?:O|Este) presente (?:relat[óo]rio|laudo|documento|atestado)[^\n]*$/gim, '').replace(/^[ \t]*(?:O|Este) (?:relat[óo]rio|laudo|documento|atestado) (?:destina|[ée] emitido)[^\n]*$/gim, '');
+  t = t.replace(/\besteve em acompanhamento (ortop[ée]dico )?sob meus cuidados desde\b/gi, (m, o) => `encontra-se em acompanhamento ${o || ''}sob meus cuidados desde`);
   t = t.replace(/^[ \t]*(?:Diagn[óo]stico informado a pedido[^\n]*|Autorizo a inclus[ãa]o do CID[^\n]*|Assinatura do paciente[^\n]*)$/gim, '');
   // Frases com conclusão que o médico assistente não faz (nexo sempre; incapacidade/inaptidão só se ele escreveu).
   const frases = /[^.!?\n]*(?:[.!?]+|(?=\n)|$)/g;
