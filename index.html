@@ -2063,7 +2063,7 @@
         <input type="checkbox" id="laudoCID" style="width:16px; height:16px; accent-color: var(--accent);">
         Paciente autoriza CID no laudo
       </label>
-      <div class="hint oculto" id="laudoCIDHint">Registre a autorização também no prontuário.</div>
+      <div class="hint oculto" id="laudoCIDHint">O laudo sai com "Autorizo a inclusão do CID neste documento." e a linha de assinatura do paciente. Registre a autorização também no prontuário.</div>
       <div class="hint">O laudo sai só com o corpo: nome, documento, data e assinatura ficam por conta do seu sistema.</div>
     </div>
 
@@ -6078,12 +6078,12 @@
   // --- Aba: Laudos (17/12/2026) ---
   var laudoFinalidade = 'laudo';
   var LAUDO_HINTS = {
-    laudo: 'O que o paciente tem, exames e tratamento feito e proposto. Entra só o que você afirma ou os exames comprovam.',
+    laudo: 'Cole o pedido do paciente, os exames e o que você sabe. O que vier só do pedido aparece em "Confirme antes de assinar".',
     afastamento: 'Escreva as limitações e, se for o caso, quantos dias recomenda de afastamento. O laudo nunca afirma nexo com o trabalho nem incapacidade que você não escreveu: isso é do médico do trabalho e da perícia.',
     justificativa: 'Procedimento ou exame indicado, achados e o tratamento conservador que falhou (com o tempo).',
     escola: 'Restrição (educação física, esporte, muletas) e por quanto tempo.',
     posop: 'Cirurgia, data, lado, evolução e restrições ou afastamento.',
-    arma: 'Escreva com as suas palavras o que você acompanhou e orientou, e quando. Mensagem do paciente colada não entra no laudo. O laudo não declara aptidão para arma.',
+    arma: 'Cole o pedido do paciente e os exames. O que vier só do pedido aparece em "Confirme antes de assinar". O laudo não declara aptidão para arma.',
     livre: 'Escreva a finalidade na caixa acima.'
   };
   var laudoHint = document.getElementById('laudoHint');

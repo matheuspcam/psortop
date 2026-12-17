@@ -3503,7 +3503,7 @@ const FINALIDADES_LAUDO = {
   justificativa: { nome: 'Justificativa de cirurgia ou exame (convênio)', regra: 'Justificativa para o convênio. Depois da história e dos exames, um parágrafo explicando por que o procedimento ou exame é indicado, com os dados objetivos informados (achados de exame, falha do tratamento conservador com o tempo informado, limitação funcional). Urgência só se o médico escreveu. Nome do procedimento como o médico informou; códigos (TUSS etc.) só se informados.' },
   escola: { nome: 'Escola / atividade física', regra: 'Laudo para escola ou atividade física. Termine com um parágrafo de orientação com a restrição informada (educação física, esporte, carga, imobilização, muletas) e o período informado. Sem prazo informado, não invente prazo.' },
   posop: { nome: 'Pós-operatório', regra: 'Laudo pós-operatório. A abertura diz que o paciente foi submetido, sob meus cuidados, à cirurgia (com a data e o lado); técnica e material de síntese só se informados; depois a evolução e as restrições ou o afastamento informados.' },
-  arma: { nome: 'Arma de fogo (posse/CAC)', regra: 'Laudo para documentação de arma de fogo (posse/registro/CAC). Diagnóstico, exames e tratamento como o médico afirmou. Período de tratamento, restrição ou orientação (ex.: suspender treinos de tiro) SÓ se o médico escreveu com as próprias palavras que acompanhou/orientou naquele período; mensagem do paciente colada nos dados não conta, nem um "é tudo verdade" genérico sobre ela. Pedido do paciente, conversa e favor NUNCA entram. Não declare aptidão ou inaptidão para manuseio de arma, nem sanidade física ou mental, se o médico não escreveu.' },
+  arma: { nome: 'Arma de fogo (posse/CAC)', regra: 'Laudo para documentação de arma de fogo (posse/registro/CAC). Diagnóstico, exames, tratamento, período e orientações (ex.: suspensão de treinos de tiro) a partir dos dados, inclusive do pedido colado, na terceira pessoa; o que veio só do pedido vai também no aviso "Confirme antes de assinar". O pedido, a conversa e o favor NUNCA entram. Não declare aptidão ou inaptidão para manuseio de arma, nem sanidade física ou mental, se o médico não escreveu com as próprias palavras.' },
   livre: { nome: 'Outra finalidade', regra: 'Use a finalidade informada pelo médico para escolher o foco do texto, sem acrescentar conclusões que ele não escreveu.' }
 };
 
@@ -3514,15 +3514,18 @@ function regrasLaudo() {
 - Texto corrido, em parágrafos, SEM títulos de seção. Não é formulário engessado: adapte a ordem e o tamanho ao caso. Ordem natural:
   1. ABERTURA (sempre a primeira frase): "Atesto, para os devidos fins, que o paciente acima identificado encontra-se em acompanhamento ortopédico sob meus cuidados" + "desde [mês/ano ou ano]" SÓ se o médico informou quando começou + o motivo ("por quadro de ..."). Variações: acompanhamento já encerrado → "esteve em acompanhamento ortopédico sob meus cuidados de [início] a [fim]"; atendimento único → "foi atendido por mim em [data]"; cirurgia → "foi submetido, sob meus cuidados, a [cirurgia] em [data]". Sempre "sob meus cuidados" (nunca "sob minha supervisão" ou "responsabilidade").
   PRINCÍPIO: FALAR MENOS É SE PROTEGER MAIS. O laudo diz o mínimo necessário para a finalidade, sem interpretação, correlação clínica ou comparação que não seja indispensável.
-  2. HISTÓRIA (curta): só o que o MÉDICO afirma com as próprias palavras, e o que um documento anexado comprova. Escreva SEMPRE na TERCEIRA PESSOA, impessoal (17/12/2026: mais elegante em atestado): "O paciente foi acompanhado de janeiro a novembro de 2025, em tratamento de...", "Foi orientado a...", "Foi prescrito...", "Foi submetido a..."; nunca "acompanhei", "orientei", "prescrevi". A única primeira pessoa do texto é a abertura ("Atesto... sob meus cuidados"). Vale também o que um documento anexado comprova (ex.: data do exame que fez o diagnóstico). NUNCA escreva "segundo seu relato", "refere", "relata", "conforme relato do paciente" nem nada atribuído ao paciente: o que o paciente contou ou pediu (inclusive mensagens dele coladas nos dados) NÃO entra, e um "é tudo verdade" genérico do médico sobre essa mensagem não transforma o conteúdo dela em afirmação dele. Pedido do documento, favor ou conversa NUNCA aparecem. Se não houver nada além da abertura, pule este bloco.
+  2. HISTÓRIA (curta): FLUXO REAL (17/12/2026): o paciente pede o laudo e o médico cola nos dados o pedido (mensagem, áudio transcrito) junto com o que ele mesmo sabe; ele só faz laudo do que tem certeza, sabe, acompanhou ou o exame comprova. Então USE O CONTEÚDO DO PEDIDO como base e redija como afirmação do médico, SEMPRE na TERCEIRA PESSOA, impessoal: "O paciente foi acompanhado de janeiro a novembro de 2025, em tratamento de...", "Foi orientado a...", "Foi prescrito...", "Foi submetido a..."; nunca "acompanhei", "orientei", "prescrevi". A única primeira pessoa do texto é a abertura ("Atesto... sob meus cuidados"). NUNCA escreva "segundo seu relato", "refere", "relata" ou "conforme relato do paciente". O PEDIDO EM SI (o favor, "preciso de um atestado", a conversa, para que ele quer o documento além da finalidade) NUNCA aparece no texto, só o conteúdo clínico.
+  CONFERÊNCIA: tudo o que entrou no texto vindo SÓ do pedido do paciente (sem exame anexado nem palavra do próprio médico que sustente: período, tratamento, orientação, restrição, afastamento) vai também numa linha de aviso no topo: "⚠️ Confirme antes de assinar: [itens curtos separados por ponto e vírgula]". Ex.: "⚠️ Confirme antes de assinar: tratamento de janeiro a novembro de 2025; suspensão dos treinos de tiro".
+  Se não houver nada além da abertura, pule este bloco.
   3. EXAMES: UMA OU DUAS LINHAS por exame (no máximo cerca de 30 palavras), começando pelo tipo, o segmento e a data entre parênteses, em ordem cronológica. Só o achado principal e o que sustenta o diagnóstico/CID; nada de listar nível por nível, Modic, retrolistese ou achados menores se não forem o diagnóstico. Exemplo do tamanho certo: "Ressonância magnética da coluna cervical (06/02/2024): hérnia discal foraminal esquerda em C5-C6 com compressão da raiz de C6 e discopatia degenerativa multissegmentar." Números e níveis como no laudo do exame; nunca contradiga o laudo.
   4. CONCLUSÃO: UMA frase curta e neutra com o diagnóstico e o que os documentos mostram (ex.: "Quadro compatível com doença degenerativa discal da coluna cervical, documentada por ressonâncias magnéticas de 2024 e 2026."). Sem correlacionar achado com sintoma, sem comparar exames, sem grau de gravidade e sem "relatado pelo paciente".
   5. Parágrafo próprio da finalidade, quando a regra da finalidade mandar.
   6. CID: ver a linha CID enviada com os dados.
-- NÃO INVENTE: nenhum fato, data, período, sessão, exame, medida, cirurgia, prognóstico ou recomendação fora dos dados, exames e evoluções. Período de tratamento ou restrição só como o médico afirmou com as próprias palavras; se o médico pediu um período que ele não descreveu como acompanhado, o período fica fora e sai o aviso "⚠️ Período não entrou: escreva o que você acompanhou nele".
+- NÃO INVENTE: nenhum fato, data, período, sessão, exame, medida, cirurgia, prognóstico ou recomendação fora dos dados (pedido colado incluído), exames e evoluções. Faltou algo que o documento precisa (diagnóstico, início do acompanhamento, período de afastamento pedido sem número de dias): aviso curto dizendo o que falta.
+- MESMO QUE O PEDIDO TRAGA, só entram se o médico escrever com as próprias palavras: nexo com o trabalho (nunca, ver abaixo), aptidão/inaptidão para arma ou sanidade, incapacidade definitiva.
 - NEXO COM O TRABALHO: nunca nexo causal, doença ocupacional ou doença relacionada/decorrente do trabalho (atribuição do médico do trabalho/perito).
 - INCAPACIDADE E PROGNÓSTICO: só se o médico escreveu, e como recomendação dele.
-- AVISOS: se faltar algo essencial ou se algum dado pedido não puder entrar, no máximo duas linhas no topo, cada uma começando com "⚠️ " e com até 15 palavras, sem citar lei, artigo nem dar sermão (ex.: "⚠️ Período de 2025 não entrou: sem avaliação sua descrita nesse período"). Depois, linha em branco e o laudo.
+- AVISOS: no máximo duas linhas no topo, cada uma começando com "⚠️ ", em UMA frase, sem citar lei, artigo nem dar sermão: a de conferência ("⚠️ Confirme antes de assinar: ...") e, se for o caso, a do que falta. Depois, linha em branco e o laudo.
 - Devolva só os avisos (se houver) e o corpo do laudo, sem comentários.`;
 }
 
@@ -3544,7 +3547,7 @@ function montarPromptLaudo(d) {
   const partes = [];
   partes.push(`DATA DE HOJE (só para interpretar "há X meses", "ano passado" etc.; não escreva data de emissão): ${dataDeHojeCurta(d.dataHoje)}`);
   partes.push(`\nFINALIDADE: ${f.nome}${d.finalidade === 'livre' && d.finalidadeLivre ? ' — ' + d.finalidadeLivre : ''}\n${f.regra}`);
-  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. NÃO escreva o código no meio do texto: a ÚLTIMA linha do laudo é exatamente "CID-10: [código]. Diagnóstico informado a pedido e com autorização expressa do paciente." (use o código informado; sem código informado, o mais adequado ao diagnóstico, por exemplo M50.1 para hérnia discal cervical com radiculopatia e M50.2 sem radiculopatia).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
+  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. NÃO escreva o código no meio do texto: o laudo TERMINA com "CID-10: [código]" (o app acrescenta embaixo a autorização e a assinatura do paciente) (use o código informado; sem código informado, o mais adequado ao diagnóstico, por exemplo M50.1 para hérnia discal cervical com radiculopatia e M50.2 sem radiculopatia).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
   if (String(d.dadosCaso || '').trim()) partes.push(`\nO CASO (escrito pelo médico, corrido):\n${d.dadosCaso}`);
   if (String(d.examesTexto || '').trim()) partes.push(`\nEXAMES:\n${d.examesTexto}`);
   if (String(d.evolucoesTexto || '').trim()) partes.push(`\nEVOLUÇÕES E ATENDIMENTOS ANTERIORES (copiados do sistema):\n${d.evolucoesTexto}`);
@@ -3577,6 +3580,7 @@ function posProcessarLaudo(texto, d) {
     codigos.push(...lista); return '';
   });
   t = t.replace(/[,;]?\s*CID(?:[- ]?10)?\s*:?\s*([A-TV-Z]\d{2}(?:\.\d{1,2})?)/gi, (m, c) => { codigos.push(c); return ''; });
+  t = t.replace(/^[ \t]*(?:Diagn[óo]stico informado a pedido[^\n]*|Autorizo a inclus[ãa]o do CID[^\n]*|Assinatura do paciente[^\n]*)$/gim, '');
   // Frases com conclusão que o médico assistente não faz (nexo sempre; incapacidade/inaptidão só se ele escreveu).
   const frases = /[^.!?\n]*(?:[.!?]+|(?=\n)|$)/g;
   const temNasFontes = re => re.test(fontes);
@@ -3601,7 +3605,8 @@ function posProcessarLaudo(texto, d) {
   t = t.replace(/\n{3,}/g, '\n\n').trim();
   if (d.autorizaCID) {
     const unicos = Array.from(new Set(codigos.map(c => c.toUpperCase())));
-    if (unicos.length) t += `\n\nCID-10: ${unicos.join(', ')}. Diagnóstico informado a pedido e com autorização expressa do paciente.`;
+    // Mesmo bloco do Atestado de Trabalho do Dr. Matheus (17/12/2026): autorização assinada pelo paciente.
+    if (unicos.length) t += `\n\nCID-10: ${unicos.join(', ')}\n\nAutorizo a inclusão do CID neste documento.\n\nAssinatura do paciente/responsável: ____________________________________`;
     else if (!/^CID-10:/m.test(t)) t = '⚠️ CID autorizado, mas o código não saiu; informe o código e ajuste\n\n' + t;
   }
   return t;
