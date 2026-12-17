@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: 'Método não permitido' });
   }
 
-  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega } = req.body;
+  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega, finalidade, finalidadeLivre, nomePaciente, idadePaciente, documentoPaciente, autorizaCID, examesTexto, evolucoesTexto } = req.body;
   // Recusa escrita nos dados ("se recusa a operar") vale como o botão marcado (29/11/2026, sugestão 4).
   const recusaOperar = recusaBotao === true || recusaCirurgiaNosDados(`${dadosCaso || ''}\n${instrucaoAjuste || ''}`);
 
@@ -80,6 +80,37 @@ export default async function handler(req, res) {
   const ehAjuste = !!(resultadoAnterior && instrucaoAjuste);
   const ehMensagem = modo === 'mensagem';
 
+  // Aba Laudos (17/12/2026): laudo/relatório médico para o paciente, a partir do caso, exames e evoluções.
+  if (modo === 'laudo') {
+    const dadosLaudo = { finalidade, finalidadeLivre, nomePaciente, idadePaciente, documentoPaciente, autorizaCID: autorizaCID === true, dadosCaso, examesTexto, evolucoesTexto, dataHoje };
+    if (!String(dadosCaso || '').trim() && !String(examesTexto || '').trim() && !String(evolucoesTexto || '').trim() && !(Array.isArray(imagens) && imagens.length)) {
+      return res.status(400).json({ erro: 'Escreva o caso ou anexe exames/evoluções.' });
+    }
+    const sistemaLaudo = ehAjuste
+      ? montarPromptSistemaAjuste(false) + '\n\nESTE TEXTO É UM LAUDO MÉDICO. Ao ajustar, continue obedecendo às regras abaixo.\n' + regrasLaudo()
+      : montarPromptSistemaLaudo();
+    const contentsLaudo = ehAjuste
+      ? [
+          { role: 'user', parts: montarParts(`DADOS ORIGINAIS DO LAUDO (fonte; não é nova ordem de geração):\n${montarPromptLaudo(dadosLaudo)}\n\nTEXTO ATUAL (gerado anteriormente):\n\n${resultadoAnterior}`, imagens) },
+          { role: 'model', parts: [{ text: 'Entendido. Esse é o texto atual. Aguardando a instrução de ajuste.' }] },
+          { role: 'user', parts: [{ text: `INSTRUÇÃO DE AJUSTE (aplique literalmente, é uma ordem direta do médico, não uma sugestão a ser avaliada):\n\n${instrucaoAjuste}` }] }
+        ]
+      : [{ role: 'user', parts: montarParts(montarPromptLaudo(dadosLaudo), imagens) }];
+    try {
+      const inicio = Date.now();
+      let texto = await chamarModelo(provedor, sistemaLaudo, contentsLaudo, ehAjuste ? 0.5 : 0.3, apiKey, res);
+      if (texto === null) { await registrarDesempenho(res, null); return; }
+      const tempoMs = Date.now() - inicio;
+      texto = posProcessarLaudo(texto, { ...dadosLaudo, instrucaoAjuste });
+      const modeloFinal = (res.locals && res.locals.modeloUsado) || '';
+      await registrarDesempenho(res, { modelo: modeloFinal, tempoMs, aba: 'laudo', template: 'laudo:' + String(finalidade || ''), ajuste: ehAjuste });
+      return res.status(200).json({ texto, modelo: modeloFinal, tempoMs, tentativas: res.locals.tentativas });
+    } catch (e) {
+      console.error(e);
+      return res.status(500).json({ erro: 'Falha ao gerar o laudo. Tente novamente.' });
+    }
+  }
+
   const promptSistema = ehAjuste
     ? montarPromptSistemaAjuste(!ehMensagem && !ehAvulso)
     : (ehAvulso
@@ -127,7 +158,7 @@ export default async function handler(req, res) {
 
     if (!ehMensagem && !ehAvulso) {
       texto = posProcessarProntuario(texto, { tipoAtendimento, acompanhante, dadosCaso, atendimentoInicial, extra, instrucaoAjuste, exameAmbulatorial, ehAjuste, temImagens: Array.isArray(imagens) && imagens.length > 0, ehEvolucao: String(template || '').split('+').map(x => x.trim()).includes('ev'), template, recusaOperar, naoDeambula: naoDeambula === true, casoColega: casoColega === true });
-    } else texto = ehMensagem ? posProcessarMensagem(preposicaoDoSegmento(texto), `${dadosCaso || ''}\n${instrucaoAjuste || ''}`, dataHoje) : preposicaoDoSegmento(corrigirIngles(texto));
+    } else texto = ehMensagem ? posProcessarMensagem(preposicaoDoSegmento(texto), `${dadosCaso || ''}\n${instrucaoAjuste || ''}`, dataHoje, { dadosCaso, instrucaoAjuste }) : preposicaoDoSegmento(corrigirIngles(texto));
     if (!ehAjuste && !ehMensagem && !ehAvulso && tipoAtendimento === 'retorno') {
       texto = garantirTempoDoTrauma(texto, template, `${atendimentoInicial || ''}${SEP_DADOS}${dadosCaso || ''}`, dataHoje);
     }
@@ -145,8 +176,57 @@ export default async function handler(req, res) {
 
 // Mensagens padronizadas (14/10/2026): aviso de campo faltante que já foi preenchido sai por código;
 // no informativo de internação o diagnóstico começa em minúscula (exceto sigla).
-function posProcessarMensagem(texto, fontes, dataHoje) {
+// Nome do paciente nos dados (17/12/2026): primeira linha que parece nome (só letras, 1 a 8 palavras), cortando o que
+// vem depois da vírgula ("NOME, 87 ANOS") e um rótulo "Nome:/Paciente:". Linhas de número, "#HPMA", rótulos e texto
+// clínico não contam. Mesmo critério da Torre (index.html, torreExtrair).
+const PALAVRAS_NAO_NOME = /\b(anos?|iniciais|inicial|nome|errad[oa]s?|cert[oa]s?|tem|est[áa]|troca|coloca|corrige|faltou|falta|dor|queda|trauma|fratura|paciente|refere|nega|hd|hpma|hda|qd|ef|ap|rx|tc|rm|usg|pcr|leuco|cid|bom|beg|reg|meg|lucido|lúcido|orientado|internar|internação|interna[çc][ãa]o|urg[êe]ncia|joelho|ombro|quadril|coluna|tornozelo|punho|m[ãa]o|p[ée]|direit[oa]|esquerd[oa])\b/i;
+function nomeDoPacienteNosDados(texto, soMaiusculas) {
+  const linhas = String(texto || '').split(/\n/).map(l => l.trim()).filter(Boolean);
+  for (let i = 0; i < Math.min(linhas.length, 4); i++) {
+    let l = linhas[i];
+    if (/^[\d\s.\-\/]+$/.test(l)) continue; // só número (matrícula, atendimento)
+    l = l.replace(/^(nome( do paciente)?|paciente|pcte|pct)\s*[:\-]\s*/i, '');
+    l = l.split(/[,;(]/)[0].replace(/\s+\d.*$/, '').trim();
+    if (!l || /[:#\d]/.test(l)) return '';
+    const palavras = l.split(/\s+/);
+    if (palavras.length > 8 || !palavras.every(w => /^[A-Za-zÀ-ÖØ-öø-ÿ'’\-]+$/.test(w))) return '';
+    if (PALAVRAS_NAO_NOME.test(l)) return '';
+    if (palavras.length === 1 && palavras[0].length < 3) return '';
+    // Na instrução do Ajustar só vale nome escrito com maiúscula em cada palavra (exceto de/da/do/dos/das/e).
+    if (soMaiusculas && !palavras.every(w => /^(d[aeo]s?|e)$/i.test(w) || /^[A-ZÀ-ÖØ-Þ]/.test(w))) return '';
+    return l;
+  }
+  return '';
+}
+// Iniciais com todas as palavras, inclusive de/da/do/dos/das (17/12/2026): "João da Silva" = "J.D.S.".
+function iniciaisDoNome(nome) {
+  return String(nome || '').split(/\s+/).filter(Boolean)
+    .map(w => w.replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ]+/, '').charAt(0).toUpperCase()).filter(Boolean).join('.') + '.';
+}
+// Informativo de internação: as iniciais vêm do nome dos dados, não do modelo (que errava ou inventava, 14/12/2026).
+// Um nome escrito sozinho na instrução do Ajustar vale mais que o dos dados.
+function corrigirIniciaisInformativo(t, origem) {
+  if (!/INFORMATIVO DE SOLICITA[ÇC][ÃA]O DE INTERNA[ÇC][ÃA]O/i.test(t)) return t;
+  origem = origem || {};
+  const nome = nomeDoPacienteNosDados(origem.instrucaoAjuste, true) || nomeDoPacienteNosDados(origem.dadosCaso);
+  if (!nome) return t;
+  const ini = iniciaisDoNome(nome);
+  if (ini.length < 2) return t;
+  t = t.replace(/^([ \t]*Paciente:)[^\n]*$/m, `$1 ${ini}`);
+  // Aviso sobre iniciais/nome sai; se a linha de aviso tiver outros itens, só esse item sai.
+  const ehSobreNome = s => /inicia(is|l)|nome do paciente|nome\b/i.test(s);
+  t = t.replace(/^[ \t]*⚠️[^\n]*$/gm, linha => {
+    if (!ehSobreNome(linha)) return linha;
+    const corpo = linha.replace(/^[ \t]*⚠️\s*/, '');
+    const itens = corpo.split(/\s*(?:\/|;|\||\s-\s)\s*/).filter(x => x && !ehSobreNome(x));
+    return itens.length ? '⚠️ ' + itens.join(' / ') : '\u0000';
+  });
+  return t.replace(/^\u0000\n?/gm, '').replace(/\n{3,}/g, '\n\n');
+}
+
+function posProcessarMensagem(texto, fontes, dataHoje, origem) {
   let t = idadeEFonesDaFicha(corrigirIngles(String(texto || '')), fontes, dataHoje);
+  t = corrigirIniciaisInformativo(t, origem);
   // Informativo de internação (08/11/2026): iniciais "A.A.M.", antiagregante só pelo nome, origem/destino padrão.
   t = t.replace(/^([ \t]*Paciente:[ \t]*)((?:[A-ZÀ-Ý][ \t]*\.?[ \t]*){2,6})[ \t]*$/gm, (m, pre, ini) => {
     const letras = ini.replace(/[^A-ZÀ-Ý]/g, '');
@@ -1559,11 +1639,16 @@ function textoQuaseIgual(a, b) {
 // então vai para o fim da fila, onde usa o tempo que sobrar (~40 s) e ainda pode responder. O 3.5-flash-lite, o
 // Flash-Lite mais recente (2,4 s, 86% sem ajuste em 167 gerações), assume o 1º lugar; o 3.1-flash-lite (desativação
 // prevista para 05/2027) fica de reserva rápida no meio.
+// Revisão de 17/12/2026: em 30 dias o 3.8-flash teve 0 gerações e 6 falhas (2 tempos esgotados, 4 outros erros),
+// só atrasando o aviso de erro; sai do Automático e da VAR e fica só no seletor (MODELOS_SO_SELETOR), para escolher na
+// mão. Fila: 3.5-flash-lite (89 gerações, 2,5 s, 89% sem ajuste) → 3.1-flash-lite (reserva; 14,5 s, cabe no tempo que
+// sobra por ser o último).
 const MODELOS_PADRAO = [
   'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash'
+  'gemini-3.1-flash-lite'
 ];
+// Gemini que aparecem no seletor para escolha manual, mas nunca entram no Automático (nem pela variável GEMINI_MODELOS).
+const MODELOS_SO_SELETOR = ['gemini-3.8-flash'];
 // Modelos desativados ou redirecionados pelo Google: nunca entram na fila, mesmo se estiverem na variável GEMINI_MODELOS.
 const MODELOS_RETIRADOS = new Set(['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']);
 // Tempo máximo de espera por modelo antes de pular para o próximo da fila (o último da fila usa o tempo que sobrar).
@@ -1581,7 +1666,7 @@ function ordenarModelos(modelos) {
 
 function listaModelosImagem() {
   const env = (process.env.MODELOS_IMAGEM || '').split(',').map(m => m.trim()).filter(Boolean);
-  return ordenarModelos(env.length ? env : MODELOS_IMAGEM);
+  return ordenarModelos(env.length ? env : MODELOS_IMAGEM).filter(m => !MODELOS_SO_SELETOR.includes(m));
 }
 
 // VAR com Claude (opcional). Só roda se existir a variável ANTHROPIC_API_KEY na Vercel.
@@ -1859,7 +1944,7 @@ async function statusModelos() {
   const agora = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
   const google = apiKey ? await modelosDoGoogle(apiKey) : null;
-  const gemini = ordenarModelos(listaModelos().concat(listaModelosImagem()));
+  const gemini = ordenarModelos(listaModelos().concat(listaModelosImagem(), MODELOS_SO_SELETOR));
   const sumiu = m => !!(google && google.lista && google.lista.length && !google.lista.includes(m));
   const situacao = m => (modelosIndisponiveis.has(m) || sumiu(m)) ? 'indisponível' : ((pausaAte.get(m) || 0) > agora ? 'em pausa (cota)' : 'ok');
   const novos = modelosNovosDoGoogle(google, gemini);
@@ -1883,7 +1968,7 @@ async function painelDasIAs() {
   const s30 = estatisticasDe(eventos, JANELA_HISTORICO_MS);
   const s24 = estatisticasDe(eventos, DIA_MS);
   const fila = apiKey ? await ordenarPorDesempenho(listaModelos(), apiKey) : listaModelos();
-  const gemini = ordenarModelos(listaModelos().concat(listaModelosImagem()));
+  const gemini = ordenarModelos(listaModelos().concat(listaModelosImagem(), MODELOS_SO_SELETOR));
   const novos = modelosNovosDoGoogle(google, gemini);
   const pagos = MODELOS_CLAUDE.map(c => modeloDoProvedor(c.valor).modelo)
     .concat(process.env.OPENAI_MODELO ? [process.env.OPENAI_MODELO.trim()] : []);
@@ -2035,7 +2120,7 @@ function listaModelosRapidos() {
 
 function listaModelos() {
   const env = (process.env.GEMINI_MODELOS || '').split(',').map(m => m.trim()).filter(Boolean);
-  return ordenarModelos(env.length ? env : MODELOS_PADRAO);
+  return ordenarModelos(env.length ? env : MODELOS_PADRAO).filter(m => !MODELOS_SO_SELETOR.includes(m));
 }
 
 // Memória da instância (dura enquanto a função estiver "quente" na Vercel):
@@ -3393,6 +3478,115 @@ function montarPromptMensagem({ dadosCaso, template, dataHoje }) {
   partes.push(`\nGere a mensagem agora, seguindo exatamente o modelo acima.`);
 
   return partes.join('\n');
+}
+
+/* ===================== LAUDOS (17/12/2026) ===================== */
+// Laudo/relatório médico pedido pelo paciente (o que ele tem, exames, tratamento). Sem cabeçalho nem assinatura:
+// o Dr. Matheus finaliza e imprime em outro sistema. Proteções médico-legais no prompt e por código
+// (posProcessarLaudo): CID só com autorização do paciente; nunca nexo causal com o trabalho (Res. CFM 2.323/2022:
+// é do médico do trabalho/perito); incapacidade e prognóstico só se o médico escreveu; nada de fato, período ou
+// tratamento fora dos dados; documento sempre com a data de hoje, mesmo falando de fatos anteriores.
+const FINALIDADES_LAUDO = {
+  laudo: { nome: 'Laudo médico', regra: 'Laudo médico geral: o que o paciente tem, como chegou a esse diagnóstico, exames e tratamento feito e proposto. Sem seção de afastamento, salvo se o médico escreveu.' },
+  afastamento: { nome: 'Afastamento / INSS / perícia', regra: 'Laudo para afastamento, INSS ou perícia. Acrescente a seção "LIMITAÇÕES E RECOMENDAÇÕES" com as limitações funcionais que o médico DESCREVEU e, se ele escreveu, a recomendação de afastamento com o prazo informado, sempre como recomendação do médico assistente ("Recomendo afastamento de suas atividades laborais por 30 dias."). Nunca afirme incapacidade definitiva, total ou permanente, nem aptidão ou inaptidão para o trabalho, se o médico não escreveu: a avaliação da capacidade laborativa cabe ao médico do trabalho e à perícia. NUNCA escreva nexo causal entre a doença e o trabalho, nem que a doença é ocupacional, relacionada ou decorrente do trabalho, mesmo que o paciente diga: isso é atribuição do médico do trabalho/perito. Um acidente ocorrido no trabalho pode constar na história como fato relatado ("refere queda durante o trabalho"), sem conclusão de nexo.' },
+  justificativa: { nome: 'Justificativa de cirurgia ou exame (convênio)', regra: 'Justificativa para o convênio. Acrescente a seção "JUSTIFICATIVA" explicando por que o procedimento ou exame é indicado, com os dados objetivos informados (achados de exame, falha do tratamento conservador com o tempo informado, limitação funcional). Urgência só se o médico escreveu. Nome do procedimento como o médico informou; códigos (TUSS etc.) só se informados.' },
+  escola: { nome: 'Escola / atividade física', regra: 'Laudo para escola ou atividade física. Acrescente a seção "ORIENTAÇÕES" com a restrição informada (educação física, esporte, carga, uso de imobilização ou muletas) e o período informado. Sem prazo informado, não invente prazo.' },
+  posop: { nome: 'Pós-operatório', regra: 'Laudo pós-operatório. Destaque a cirurgia realizada, a data, o lado, a técnica e o material de síntese só se informados, a evolução e as restrições ou o afastamento informados.' },
+  arma: { nome: 'Arma de fogo (posse/CAC)', regra: 'Laudo para documentação de arma de fogo (posse/registro/CAC). Descreva o diagnóstico e o tratamento realizado no período EXATAMENTE como o médico escreveu, com as datas que ele informou. Nunca acrescente período, sessões, afastamento ou impedimento que não estejam nos dados. Não declare aptidão ou inaptidão para manuseio de arma, nem sanidade física ou mental, se o médico não escreveu.' },
+  livre: { nome: 'Outra finalidade', regra: 'Use a finalidade informada pelo médico para escolher o foco do texto, sem acrescentar conclusões que ele não escreveu.' }
+};
+
+function regrasLaudo() {
+  return `REGRAS DO LAUDO:
+- Português do Brasil, linguagem médica formal, objetiva e clara para leigos e para quem vai receber o documento (empresa, INSS, convênio, escola). Frases completas; nada de abreviações de plantão (HD, QD, HPMA, MID etc. viram palavras por extenso).
+- Formato de saída (texto puro, sem markdown, sem asteriscos):
+LAUDO MÉDICO
+
+Paciente: [nome]   (acrescente na mesma linha "Idade: X anos" e "Documento: Y" só se informados)
+
+HISTÓRICO CLÍNICO
+[parágrafos em ordem cronológica, cada fato e cada data uma vez]
+
+EXAMES COMPLEMENTARES
+[um parágrafo por exame, começando pelo tipo e pela data; números e achados exatamente como no laudo do exame; nunca contradiga o laudo]
+
+DIAGNÓSTICO
+[diagnóstico com lado e localização, nas palavras do médico em linguagem formal]
+
+TRATAMENTO
+[tratamento já realizado e o proposto, como informado]
+
+[seção própria da finalidade, quando a regra da finalidade mandar]
+
+Data de emissão: [data de hoje]
+- Seção sem nenhum dado (ex: nenhum exame informado) sai inteira; não escreva "não informado".
+- NÃO INVENTE: nenhum fato, data, período, sessão, exame, medida, cirurgia, prognóstico ou recomendação que não esteja nos dados, nos exames ou nas evoluções. Faltou algo essencial (ex: nome do paciente, diagnóstico): aviso curto no topo, linha começando com "⚠️ ", e o texto segue sem lacuna.
+- CID: siga a linha CID enviada junto com os dados (só entra com autorização do paciente; sem autorização, nenhum código de doença em lugar nenhum).
+- NEXO COM O TRABALHO: nunca escreva nexo causal, doença ocupacional ou doença relacionada/decorrente do trabalho (atribuição do médico do trabalho/perito, Res. CFM 2.323/2022).
+- INCAPACIDADE E PROGNÓSTICO: só se o médico escreveu, e como recomendação dele, nunca como conclusão definitiva.
+- Sem cabeçalho de hospital, sem local, sem assinatura, sem nome ou CRM do médico, sem linha para assinar: o médico finaliza em outro sistema.
+- A data do documento é sempre a data de hoje, mesmo quando o laudo descreve fatos anteriores; nunca use data antiga como data de emissão.
+- Devolva só o texto do laudo (e os avisos no topo, se houver), sem comentários.`;
+}
+
+function montarPromptSistemaLaudo() {
+  return `Você é um assistente do Dr. Matheus, ortopedista, e redige LAUDOS MÉDICOS que os pacientes pedem (o que o paciente tem, exames, tratamento), a partir dos dados corridos e telegráficos que ele digita, dos exames e das evoluções anteriores coladas ou anexadas. Interprete os dados brutos e reescreva em linguagem formal; nunca cole o texto cru.
+
+${regrasLaudo()}`;
+}
+
+function dataDeHojeCurta(dataHoje) {
+  const m = String(dataHoje || '').match(/\d{2}\/\d{2}\/\d{4}/);
+  if (m) return m[0];
+  const d = new Date(Date.now() - 3 * 3600 * 1000);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+}
+
+function montarPromptLaudo(d) {
+  const f = FINALIDADES_LAUDO[d.finalidade] || FINALIDADES_LAUDO.laudo;
+  const partes = [];
+  partes.push(`DATA DE HOJE (data de emissão do laudo): ${dataDeHojeCurta(d.dataHoje)}`);
+  partes.push(`\nFINALIDADE: ${f.nome}${d.finalidade === 'livre' && d.finalidadeLivre ? ' — ' + d.finalidadeLivre : ''}\n${f.regra}`);
+  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. Inclua o CID-10 do diagnóstico entre parênteses na seção DIAGNÓSTICO (use o informado; sem código informado, o mais adequado ao diagnóstico).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
+  const id = [d.nomePaciente && `Nome: ${d.nomePaciente}`, d.idadePaciente && `Idade: ${d.idadePaciente}`, d.documentoPaciente && `Documento: ${d.documentoPaciente}`].filter(Boolean);
+  partes.push(`\nIDENTIFICAÇÃO:\n${id.length ? id.join('\n') : '(não informada; tente achar o nome nos dados do caso)'}`);
+  if (String(d.dadosCaso || '').trim()) partes.push(`\nO CASO (escrito pelo médico, corrido):\n${d.dadosCaso}`);
+  if (String(d.examesTexto || '').trim()) partes.push(`\nEXAMES:\n${d.examesTexto}`);
+  if (String(d.evolucoesTexto || '').trim()) partes.push(`\nEVOLUÇÕES E ATENDIMENTOS ANTERIORES (copiados do sistema):\n${d.evolucoesTexto}`);
+  partes.push('\nGere o laudo agora.');
+  return partes.join('\n');
+}
+
+function posProcessarLaudo(texto, d) {
+  d = d || {};
+  const fontes = [d.dadosCaso, d.examesTexto, d.evolucoesTexto, d.instrucaoAjuste, d.finalidadeLivre].map(x => String(x || '')).join('\n');
+  let t = preposicaoDoSegmento(limparCaracteresEstranhos(corrigirEspanholETipos(corrigirIngles(String(texto || '')))));
+  t = t.replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/^#+\s*/gm, '');
+  if (!d.autorizaCID) {
+    t = t.replace(/^[ \t]*CID(?:[- ]?10)?\s*:[^\n]*\n?/gim, '');
+    t = t.replace(/\s*[(\[]\s*(?:CID(?:[- ]?10)?\s*:?\s*)?[A-TV-Z]\d{2}(?:\.\d{1,2})?(?:\s*[,/;e]\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?)*\s*[)\]]/g, '');
+    t = t.replace(/[,;]?\s*CID(?:[- ]?10)?\s*:?\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?/gi, '');
+  }
+  // Frases com conclusão que o médico assistente não faz (nexo sempre; incapacidade/inaptidão só se ele escreveu).
+  const frases = /[^.!?\n]*(?:[.!?]+|(?=\n)|$)/g;
+  const temNasFontes = re => re.test(fontes);
+  const proibidas = [/\bnexo\b/i, /doen[çc]a ocupacional/i, /(relacionad|decorrent|causad|provocad)[oa]s?\s+(?:a[oos]?|à|pel[oa]s?|d[aoe]s?)\s+(?:sua[s]?\s+)?(?:trabalho|atividades?\s+laborais?|atividade\s+laboral|fun[çc][ãa]o)/i];
+  if (!temNasFontes(/incapa|inapt|invalidez/i)) proibidas.push(/\bincapa[cz]|\binapt[oa]\b|\binvalidez\b/i);
+  if (!temNasFontes(/progn[óo]stico/i)) proibidas.push(/\bprogn[óo]stico\s+(?:reservado|ruim|desfavor[áa]vel|favor[áa]vel|bom)\b/i);
+  t = t.split('\n').map(linha => {
+    if (/^\s*⚠️/.test(linha)) return linha;
+    const partes = linha.match(frases) || [linha];
+    const fica = partes.filter(f => !proibidas.some(re => re.test(f)));
+    return fica.length === partes.length ? linha : fica.join('').replace(/\s{2,}/g, ' ').trim() || '\u0000';
+  }).filter(l => l !== '\u0000').join('\n');
+  // Sem assinatura, CRM, local ou linha para assinar.
+  t = t.replace(/^[ \t]*(?:_{3,}.*|Assinatura.*|(?:Dr|Dra)\.?\s+[A-ZÀ-Ý][^\n]*|CRM\b[^\n]*|RQE\b[^\n]*|Atenciosamente,?\s*|M[ée]dico respons[áa]vel.*)$/gm, '');
+  // Data de emissão sempre a de hoje.
+  const hoje = dataDeHojeCurta(d.dataHoje);
+  t = t.replace(/^[ \t]*(?:Data(?: de emiss[ãa]o)?|Emitido em)\s*:[^\n]*$/gim, '');
+  t = t.replace(/^[ \t]*(?:S[ãa]o Paulo|Guarulhos|Santo Andr[ée])\s*,\s*\d{1,2}\s+de\s+\w+\s+de\s+\d{4}\.?\s*$/gim, '');
+  t = t.replace(/\n{3,}/g, '\n\n').trim() + `\n\nData de emissão: ${hoje}`;
+  return t;
 }
 
 /* ===================== GERADOR AVULSO (Exames / Fisioterapia / Atestados) ===================== */
