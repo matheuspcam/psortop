@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: 'Método não permitido' });
   }
 
-  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega, finalidade, finalidadeLivre, autorizaCID, temRegistro, examesTexto, evolucoesTexto } = req.body;
+  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega, finalidade, finalidadeLivre, autorizaCID, temRegistro, soPeriodo, examesTexto, evolucoesTexto } = req.body;
   // Recusa escrita nos dados ("se recusa a operar") vale como o botão marcado (29/11/2026, sugestão 4).
   const recusaOperar = recusaBotao === true || recusaCirurgiaNosDados(`${dadosCaso || ''}\n${instrucaoAjuste || ''}`);
 
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
 
   // Aba Laudos (17/12/2026): laudo/relatório médico para o paciente, a partir do caso, exames e evoluções.
   if (modo === 'laudo') {
-    const dadosLaudo = { finalidade, finalidadeLivre, autorizaCID: autorizaCID === true, temRegistro: temRegistro === true, dadosCaso, examesTexto, evolucoesTexto, dataHoje };
+    const dadosLaudo = { finalidade, finalidadeLivre, autorizaCID: autorizaCID === true, temRegistro: temRegistro === true, soPeriodo: soPeriodo === true, dadosCaso, examesTexto, evolucoesTexto, dataHoje };
     if (!String(dadosCaso || '').trim() && !String(examesTexto || '').trim() && !String(evolucoesTexto || '').trim() && !(Array.isArray(imagens) && imagens.length)) {
       return res.status(400).json({ erro: 'Escreva o caso ou anexe exames/evoluções.' });
     }
@@ -3505,6 +3505,7 @@ const FINALIDADES_LAUDO = {
   escola: { nome: 'Escola / atividade física', regra: 'Laudo para escola ou atividade física. Termine com um parágrafo de orientação com a restrição informada (educação física, esporte, carga, imobilização, muletas) e o período informado. Sem prazo informado, não invente prazo.' },
   posop: { nome: 'Pós-operatório', regra: 'Laudo pós-operatório. A abertura diz que o paciente foi submetido, sob meus cuidados, à cirurgia (com a data e o lado); técnica e material de síntese só se informados; depois a evolução e as restrições ou o afastamento informados.' },
   arma: { nome: 'Arma de fogo (posse/CAC)', regra: 'Laudo para documentação de arma de fogo (posse/registro/CAC). Diagnóstico, exames e história de tratamento no período pedido ("Apresenta história de ..."). NUNCA cite tiro, treinos, habitualidade, impedimento ou limitação naquele período, aptidão ou inaptidão para manuseio de arma, nem sanidade física ou mental: o laudo descreve a doença e o tratamento, e quem decide o resto é a Polícia Federal.' },
+  liberacao: { nome: 'Liberação / estado atual', regra: 'Documento do ESTADO ATUAL (o que o médico achou no exame de HOJE), normalmente SEM CID. Molde (caso real, 17/12/2026): "Atesto, para os devidos fins, que o paciente acima identificado foi avaliado por mim nesta data, apresentando melhora clínica do quadro de [diagnóstico], sem déficit neurológico ou limitação funcional identificados ao exame físico atual." / "[Exame recente] ([data]): [achados principais], sem repercussão funcional identificada na avaliação clínica atual." (só se houver exame recente) / "No momento, não foram identificadas contraindicações ortopédicas ao retorno às atividades físicas habituais." (ou às atividades informadas pelo médico). NUNCA "liberado", "apto", "aptidão" nem "apto para arma/tiro": a frase é sempre "não foram identificadas contraindicações ortopédicas". Nada de história passada além do diagnóstico, salvo se o médico pedir.' },
   livre: { nome: 'Outra finalidade', regra: 'Use a finalidade informada pelo médico para escolher o foco do texto, sem acrescentar conclusões que ele não escreveu.' }
 };
 
@@ -3533,6 +3534,7 @@ Ressonância magnética da coluna cervical (21/06/2026): persistência da doenç
      - O PEDIDO EM SI (o favor, "preciso de um atestado", a conversa, o motivo do documento) NUNCA aparece. Impedimento ou limitação de atividade de um período passado (ex.: não conseguiu treinar, trabalhar, praticar esporte) NUNCA entra, mesmo que o pedido traga: o médico não avaliou aquele período.
      - "Sem indicação de procedimento cirúrgico" ou avaliação de um período passado só se o médico escrever e tiver registro.
      - Se não houver nada além da abertura, pule este bloco.
+  IMAGEM x CLÍNICA (17/12/2026): NUNCA escreva "melhora" (ou regressão, resolução) sobre um exame de imagem se o laudo do exame não disser isso. Se a imagem está igual ou pior e o médico diz que a clínica melhorou, a melhora vai numa frase CLÍNICA ("Ao exame de hoje, apresenta melhora clínica do quadro, sem déficit neurológico ou limitação funcional identificados.") e o exame recente ganha "sem repercussão funcional identificada na avaliação clínica atual".
   3. EXAMES: UMA OU DUAS LINHAS por exame (no máximo cerca de 30 palavras), começando pelo tipo, o segmento e a data entre parênteses, em ordem cronológica. Se o laudo fala de um período e há exame ANTES e DEPOIS dele, cite os dois: o posterior numa linha de persistência ("persistência da doença ..., com [achado principal atual]"), sem gravidade, Modic ou "piora". Só o achado principal e o que sustenta o diagnóstico/CID; nada de listar nível por nível, Modic, retrolistese ou achados menores se não forem o diagnóstico. Exemplo do tamanho certo: "Ressonância magnética da coluna cervical (06/02/2024): hérnia discal foraminal esquerda em C5-C6 com compressão da raiz de C6 e discopatia degenerativa multissegmentar." Números e níveis como no laudo do exame; nunca contradiga o laudo.
   4. CONCLUSÃO: NÃO escreva conclusão (o exame já mostra o diagnóstico).
   5. Parágrafo próprio da finalidade, quando a regra da finalidade mandar.
@@ -3564,7 +3566,8 @@ function montarPromptLaudo(d) {
   partes.push(`DATA DE HOJE (só para interpretar "há X meses", "ano passado" etc.; não escreva data de emissão): ${dataDeHojeCurta(d.dataHoje)}`);
   partes.push(`\nFINALIDADE: ${f.nome}${d.finalidade === 'livre' && d.finalidadeLivre ? ' — ' + d.finalidadeLivre : ''}\n${f.regra}`);
   partes.push(`\nREGISTRO: ${d.temRegistro ? 'o médico TEM registro (prontuário/consultas) de acompanhamento anterior: abertura de acompanhamento; fatos que ele registrou entram como dele (terceira pessoa).' : 'o médico NÃO tem registro de acompanhamento anterior: abertura "foi avaliado por mim nesta data"; tudo o que é de antes de hoje e não vem de exame entra como "Apresenta história de ...".'}`);
-  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. NÃO escreva o código no meio do texto: o laudo TERMINA com "CID-10: [código]" (o app acrescenta embaixo a autorização e a assinatura do paciente) (use o código informado; sem código informado, o mais adequado ao diagnóstico, por exemplo M50.1 para hérnia discal cervical com radiculopatia e M50.2 sem radiculopatia).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
+  if (d.soPeriodo) partes.push(`\nSÓ O PERÍODO PEDIDO: o médico quer o documento só até o período pedido, SEM o estado atual. Abertura só "Atesto, para os devidos fins, que o paciente acima identificado foi avaliado por mim nesta data." (sem "apresentando quadro de"); o diagnóstico vai na frase seguinte como "Apresenta história de [diagnóstico com lado], documentada por exame de imagem em [ano], com [tratamento] no período de [período]."; cite só exames de antes ou do período (nada posterior) e não diga como o paciente está hoje. Se o médico quiser também o estado atual, é outro documento (finalidade Liberação).`);
+  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. Se o código escolhido pressupõe achado clínico que os dados não trazem (ex.: M50.1 e M54.1 pressupõem radiculopatia; M47.1 mielopatia), avise no topo: "⚠️ CID [código] pressupõe [achado]: confirme no exame". NÃO escreva o código no meio do texto: o laudo TERMINA com "CID-10: [código]" (o app acrescenta embaixo a autorização e a assinatura do paciente) (use o código informado; sem código informado, o mais adequado ao diagnóstico, por exemplo M50.1 para hérnia discal cervical com radiculopatia e M50.2 sem radiculopatia).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
   if (String(d.dadosCaso || '').trim()) partes.push(`\nO CASO (escrito pelo médico, corrido):\n${d.dadosCaso}`);
   if (String(d.examesTexto || '').trim()) partes.push(`\nEXAMES:\n${d.examesTexto}`);
   if (String(d.evolucoesTexto || '').trim()) partes.push(`\nEVOLUÇÕES E ATENDIMENTOS ANTERIORES (copiados do sistema):\n${d.evolucoesTexto}`);
@@ -3597,6 +3600,17 @@ function posProcessarLaudo(texto, d) {
     codigos.push(...lista); return '';
   });
   t = t.replace(/[,;]?\s*CID(?:[- ]?10)?\s*:?\s*([A-TV-Z]\d{2}(?:\.\d{1,2})?)/gi, (m, c) => { codigos.push(c); return ''; });
+  // Liberação (17/12/2026): nunca "liberado/apto"; a frase segura é "não foram identificadas contraindicações ortopédicas".
+  // Frase de aptidão/liberação para arma ou tiro sai inteira (avaliação própria da Polícia Federal).
+  t = t.replace(/[^.!?\n]*\b(?:liberad[oa]|apt[oa]|aptid[ãa]o)\b[^.!?\n]*\b(?:arma|armas|tiro)\b[^.!?\n]*[.!?]?\s*/gi, '');
+  t = t.replace(/(?:encontra-se|est[áa]|fica)\s+(?:liberad[oa]|apt[oa])(?:,? do ponto de vista ortop[ée]dico,?)?\s+(?:para|a)\s+(?:suas\s+|as\s+)?/gi, 'não foram identificadas contraindicações ortopédicas ao retorno às ');
+  t = t.replace(/(^|[.!?]\s+)não foram identificadas contraindicações/gm, (m, x) => x + 'No momento, não foram identificadas contraindicações');
+  t = t.replace(/No momento, No momento, /g, 'No momento, ');
+  // "Melhora" num parágrafo de exame de imagem sem o laudo dizer: aviso (o texto fica para o médico ver).
+  if (!/melhora|regress|resolu/i.test(`${d.examesTexto || ''}`)) {
+    const exameComMelhora = t.split('\n').some(l => /^(?:Resson[âa]ncia|Tomografia|Radiografia|Ultrassonografia|RM|TC|RX|USG)\b[^:]*:/i.test(l) && /\bmelhora|regress[ãa]o|resolu[çc][ãa]o\b/i.test(l));
+    if (exameComMelhora) t = '⚠️ "Melhora" no exame não está no laudo dele: confira\n\n' + t;
+  }
   // Molde do médico (17/12/2026): sem frase de finalidade do documento e sem "esteve ... desde".
   t = t.replace(/^[ \t]*(?:O|Este) presente (?:relat[óo]rio|laudo|documento|atestado)[^\n]*$/gim, '').replace(/^[ \t]*(?:O|Este) (?:relat[óo]rio|laudo|documento|atestado) (?:destina|[ée] emitido)[^\n]*$/gim, '');
   if (!d.temRegistro) {
