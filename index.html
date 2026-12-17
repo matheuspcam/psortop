@@ -2218,6 +2218,12 @@
       <div class="tabela-ias-wrap"><table class="tabela-ias" id="tabelaIAs"></table></div>
       <div class="hint" style="margin-top:10px;">"% sem ajuste" = gerações que você não precisou ajustar. Falhas = tempo esgotado / cota / outras. A fila do Automático se reordena sozinha por estes dados; a revisão dos modelos vai junto no "Copiar tudo para o Claude" das Sugestões pendentes.</div>
     </div>
+    <div class="caixa-sugerir caixa-sugerir-full" id="caixaSugerirIAs">
+      <span class="caixa-sugerir-titulo">⚠️ Sugerir mudança permanente</span>
+      <div class="caixa-sugerir-hint">Sugestões sobre as IAs (fila, modelos, custo). Vão para as sugestões pendentes e não alteram nada agora.</div>
+      <textarea id="sugestaoMudancaIAs" placeholder="Ex: testar o modelo X no lugar do Y / o Automático está lento..."></textarea>
+      <button type="button" class="btn-sugerir" id="btnSugerirIAs">Salvar sugestão</button>
+    </div>
   </div>
 
   <div id="abaTorre" class="oculto">
@@ -5491,6 +5497,28 @@
     }).finally(function() { btnSugerirTorre.disabled = false; });
   });
 
+  // Sugestão na tela IAs (17/12/2026).
+  var btnSugerirIAs = document.getElementById('btnSugerirIAs');
+  var sugestaoMudancaIAs = document.getElementById('sugestaoMudancaIAs');
+  btnSugerirIAs.addEventListener('click', function() {
+    var observacao = sugestaoMudancaIAs.value.trim();
+    if (!observacao) return;
+    btnSugerirIAs.disabled = true;
+    fetch('/api/sugestoes', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: pinAtual, aba: 'IAs', template: '', resultadoGerado: '', observacao: observacao })
+    }).then(function(resp) {
+      return resp.json().then(function(data) {
+        if (!resp.ok) { btnSugerirIAs.textContent = 'Erro ao salvar'; setTimeout(function() { btnSugerirIAs.textContent = 'Salvar sugestão'; }, 2000); return; }
+        sugestaoMudancaIAs.value = '';
+        btnSugerirIAs.textContent = 'Salvo!'; btnSugerirIAs.classList.add('salvo');
+        setTimeout(function() { btnSugerirIAs.textContent = 'Salvar sugestão'; btnSugerirIAs.classList.remove('salvo'); }, 2000);
+      });
+    }).catch(function() {
+      btnSugerirIAs.textContent = 'Falha de conexão'; setTimeout(function() { btnSugerirIAs.textContent = 'Salvar sugestão'; }, 2000);
+    }).finally(function() { btnSugerirIAs.disabled = false; });
+  });
+
   function resetarGerar() {
     document.getElementById('dadosCaso').value = '';
     document.getElementById('atendimentoInicial').value = '';
@@ -5742,6 +5770,14 @@
         {
           "titulo": "Atestado Pediatria",
           "texto": "Atesto, para os devidos fins, que o paciente acima identificado foi avaliado por mim nesta data, havendo indicação de dispensa das aulas de educação física e demais atividades esportivas pelo período de ____ (____) dias."
+        },
+        {
+          "titulo": "Atestado de Restrição Temporária",
+          "texto": "Atesto, para os devidos fins, que o paciente acima identificado foi avaliado por mim nesta data, havendo indicação de restrição temporária de atividades pelo período de ____ (____) dias, a contar desta data, devendo evitar: ____________________________________.\n\nCID-10: ______\n\nAutorizo a inclusão do CID neste documento.\n\nAssinatura do paciente/responsável: ____________________________________"
+        },
+        {
+          "titulo": "Declaração de Comparecimento",
+          "texto": "Declaro, para os devidos fins, que o paciente acima identificado esteve presente neste serviço nesta data, no período de ____h____ às ____h____, para atendimento médico."
         }
       ]
     },
@@ -6889,7 +6925,7 @@
       linha2.className = 'gerador-avulso-linha2';
 
       selectTipo = document.createElement('select');
-      selectTipo.innerHTML = '<option value="trabalho">Atestado de Trabalho</option><option value="acompanhante">Atestado de Acompanhante</option><option value="pediatria">Atestado Pediatria</option>';
+      selectTipo.innerHTML = '<option value="trabalho">Atestado de Trabalho</option><option value="restricao">Restrição Temporária</option><option value="comparecimento">Declaração de Comparecimento</option><option value="acompanhante">Atestado de Acompanhante</option><option value="pediatria">Atestado Pediatria</option>';
       selectTipo.style.cssText = 'padding:9px 11px; background:var(--panel); border:1px solid var(--panel-border); border-radius:8px; font-size:13px; color:var(--ink); margin-bottom:8px; width:100%;';
 
       inputDias = document.createElement('input');
@@ -6910,9 +6946,25 @@
       blocoDiagnostico.appendChild(textareaDiagnostico);
       wrap.appendChild(blocoDiagnostico);
 
+      // Restrição temporária e comparecimento (17/12/2026): a caixa e o campo de dias mudam conforme o tipo.
+      var aviso15 = document.createElement('div');
+      aviso15.className = 'hint';
+      aviso15.style.cssText = 'display:none; margin:-2px 0 8px; color:#9a6b00;';
+      aviso15.textContent = 'Acima de 15 dias: a partir do 16º dia o afastamento passa pela perícia do INSS (a empresa paga só os primeiros 15).';
+      wrap.insertBefore(aviso15, blocoDiagnostico);
+      function atualizarAviso15() {
+        var n = parseInt(String(inputDias.value).replace(/\D/g, ''), 10) || 0;
+        aviso15.style.display = (selectTipo.value === 'trabalho' && n > 15) ? 'block' : 'none';
+      }
+      inputDias.addEventListener('input', atualizarAviso15);
       function atualizarCampoDiagnostico() {
-        var pediatria = selectTipo.value === 'pediatria';
-        blocoDiagnostico.style.display = pediatria ? 'none' : 'block';
+        var t = selectTipo.value;
+        blocoDiagnostico.style.display = (t === 'pediatria' || t === 'comparecimento') ? 'none' : 'block';
+        inputDias.placeholder = t === 'comparecimento' ? 'Horário (ex: 08h30 às 10h)' : (t === 'restricao' ? 'Dias de restrição (ex: 15)' : 'Dias de afastamento (ex: 5)');
+        textareaDiagnostico.placeholder = t === 'restricao'
+          ? 'Diagnóstico e o que evitar (ex: lombalgia; evitar carga acima de 5 kg e ortostatismo prolongado)'
+          : 'Diagnóstico (ex: entorse de tornozelo) — a IA descobre o CID-10 certo';
+        atualizarAviso15();
       }
       selectTipo.addEventListener('change', atualizarCampoDiagnostico);
       atualizarCampoDiagnostico();
@@ -7009,7 +7061,7 @@
       var payload = { pin: pinAtual, modo: 'avulso', categoria: cat.categoria, exemplos: cat.itens };
 
       if (ehAtestado) {
-        var pediatria = selectTipo.value === 'pediatria';
+        var pediatria = selectTipo.value === 'pediatria' || selectTipo.value === 'comparecimento';
         if (!pediatria) {
           var diagnostico = textareaDiagnostico.value.trim();
           if (!diagnostico) {

@@ -2002,6 +2002,7 @@ async function painelDasIAs() {
     'Desempenho dos últimos 30 dias (modelo · gerações · tempo mediano · % sem ajuste · falhas: tempo esgotado / cota / outras · falhas 24 h):'
   ].concat(linhas.map(l => `- ${l.modelo}${l.posicaoFila ? ` (fila ${l.posicaoFila}º)` : ''}${l.situacao !== 'ok' ? ` [${l.situacao}]` : ''} · ${l.geracoes} ger. · ${fmt(l.medianaMs)} · ${l.semAjuste === null ? '-' : l.semAjuste + '%'} · ${l.tempoEsgotado}/${l.cota}/${l.outrasFalhas} · ${l.falhas24h}`))
     // Normas dos laudos (17/12/2026): conferir a cada lote se saiu resolução nova ou mudança.
+    .concat(['', '[PANORAMA DE IAs (a cada entrega do site, pedido do Dr. Matheus em 17/12/2026): veja se saiu modelo melhor ou mais barato para texto médico em português, em todas as empresas relevantes (Anthropic, OpenAI, Google e outras, como xAI, DeepSeek, Mistral, Meta, Alibaba/Qwen), compare preço, velocidade e qualidade com os modelos usados aqui e proponha, uma pergunta por vez, trocar ou testar algum.]'])
     .concat(['', `[REVISAO DAS NORMAS DOS LAUDOS (conferidas em ${NORMAS_LAUDO_CONFERIDAS}): confira no portal do CFM (portal.cfm.org.br/buscar-normas-cfm-e-crm) se saiu resolução nova, alteração ou revogação destas normas, ou norma nova sobre documentos médicos, CID, atestado/relatório ou nexo com o trabalho. Se mudou, proponha a mudança nas regras do laudo (regrasLaudo/FINALIDADES_LAUDO em api/gerar.js) e no quadro "Base dos laudos" (index.html), e atualize NORMAS_LAUDO_CONFERIDAS.]`])
     .concat(NORMAS_LAUDO.map(n => '- ' + n)).join('\n');
   return { fila, limiteMs: LIMITE_POR_MODELO_MS, conferidoGoogle: google && google.t || null, novos, modelos: linhas, textoClaude: texto };
@@ -3499,7 +3500,7 @@ const NORMAS_LAUDO_CONFERIDAS = '17/12/2026';
 
 const FINALIDADES_LAUDO = {
   laudo: { nome: 'Laudo médico', regra: 'Laudo médico geral: o que o paciente tem, como se chegou ao diagnóstico, exames, tratamento feito e proposto e evolução. Afastamento só se o médico escreveu.' },
-  afastamento: { nome: 'Afastamento / INSS / perícia', regra: 'Laudo para afastamento, INSS ou perícia. Depois da história e dos exames, um parágrafo com as limitações funcionais que o médico DESCREVEU e, se ele escreveu, a recomendação de afastamento com o prazo informado, sempre como recomendação, na terceira pessoa ("Recomenda-se afastamento de suas atividades laborais por 30 dias."). Nunca afirme incapacidade definitiva, total ou permanente, nem aptidão ou inaptidão para o trabalho, se o médico não escreveu: a avaliação da capacidade laborativa cabe ao médico do trabalho e à perícia. NUNCA escreva nexo causal entre a doença e o trabalho, nem que a doença é ocupacional, relacionada ou decorrente do trabalho, mesmo que o paciente diga. Um acidente no trabalho pode constar como relato ("refere queda durante o trabalho"), sem conclusão de nexo.' },
+  afastamento: { nome: 'Afastamento / INSS / perícia', regra: 'Laudo para afastamento, INSS ou perícia. Depois da história e dos exames, um parágrafo com as limitações funcionais que o médico DESCREVEU e, se ele escreveu, a recomendação de afastamento com o prazo informado, sempre como recomendação, na terceira pessoa ("Recomenda-se afastamento de suas atividades laborais por 30 dias."). Se o afastamento recomendado for maior que 15 dias, um aviso no topo: "⚠️ Acima de 15 dias: a partir do 16º dia passa pela perícia do INSS". Nunca afirme incapacidade definitiva, total ou permanente, nem aptidão ou inaptidão para o trabalho, se o médico não escreveu: a avaliação da capacidade laborativa cabe ao médico do trabalho e à perícia. NUNCA escreva nexo causal entre a doença e o trabalho, nem que a doença é ocupacional, relacionada ou decorrente do trabalho, mesmo que o paciente diga. Um acidente no trabalho pode constar como relato ("refere queda durante o trabalho"), sem conclusão de nexo.' },
   justificativa: { nome: 'Justificativa de cirurgia ou exame (convênio)', regra: 'Justificativa para o convênio. Depois da história e dos exames, um parágrafo explicando por que o procedimento ou exame é indicado, com os dados objetivos informados (achados de exame, falha do tratamento conservador com o tempo informado, limitação funcional). Urgência só se o médico escreveu. Nome do procedimento como o médico informou; códigos (TUSS etc.) só se informados.' },
   escola: { nome: 'Escola / atividade física', regra: 'Laudo para escola ou atividade física. Termine com um parágrafo de orientação com a restrição informada (educação física, esporte, carga, imobilização, muletas) e o período informado. Sem prazo informado, não invente prazo.' },
   posop: { nome: 'Pós-operatório', regra: 'Laudo pós-operatório. A abertura diz que o paciente foi submetido, sob meus cuidados, à cirurgia (com a data e o lado); técnica e material de síntese só se informados; depois a evolução e as restrições ou o afastamento informados.' },
@@ -3673,10 +3674,14 @@ function montarPromptAvulso({ categoria, exemplos, pedido, tipoAtestado, diasAfa
   }
 
   if (categoria === 'Atestados') {
-    const nomeExemplo = tipoAtestado === 'pediatria' ? 'Atestado Pediatria' : tipoAtestado === 'acompanhante' ? 'Atestado de Acompanhante' : 'Atestado de Trabalho';
+    const nomeExemplo = { pediatria: 'Atestado Pediatria', acompanhante: 'Atestado de Acompanhante', restricao: 'Atestado de Restrição Temporária', comparecimento: 'Declaração de Comparecimento' }[tipoAtestado] || 'Atestado de Trabalho';
     partes.push(`\nUse como base o exemplo de "${nomeExemplo}" acima.`);
-    partes.push(`Dias de afastamento/dispensa: ${diasAfastamento || 'não informado — mantenha o formato do exemplo (linha em branco para preencher à mão) se não for possível determinar'}`);
-    partes.push(`Diagnóstico informado pelo médico: ${diagnosticoAtestado}`);
+    if (tipoAtestado === 'comparecimento') {
+      partes.push(`Horário do comparecimento: ${diasAfastamento || 'não informado — mantenha as linhas em branco do exemplo'}. Sem diagnóstico e sem CID.`);
+    } else {
+      partes.push(`${tipoAtestado === 'restricao' ? 'Dias de restrição' : 'Dias de afastamento/dispensa'}: ${diasAfastamento || 'não informado — mantenha o formato do exemplo (linha em branco para preencher à mão) se não for possível determinar'}`);
+      partes.push(`${tipoAtestado === 'restricao' ? 'Diagnóstico e o que o paciente deve evitar (escreva as restrições depois de "devendo evitar:", em lista corrida separada por ponto e vírgula, como o médico informou; não invente restrição)' : 'Diagnóstico informado pelo médico'}: ${diagnosticoAtestado}`);
+    }
     partes.push(`\nGere o atestado completo, preenchendo os dias e determinando o CID-10 correto a partir do diagnóstico informado (apenas se o exemplo de referência tiver campo de CID-10).`);
   } else {
     partes.push(`\nPEDIDO DO MÉDICO (o que ele precisa, do jeito que escreveu):\n${pedido}`);
