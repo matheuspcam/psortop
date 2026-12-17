@@ -221,6 +221,7 @@
   .laudo-base li { margin-bottom: 6px; }
   .laudo-base a { color: var(--accent); font-weight: 600; }
   .laudo-cid { margin-top: 10px; justify-content: flex-start; }
+  .laudo-checklist { margin-top: 8px; padding: 8px 10px; background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; line-height: 1.45; }
   @media (max-width: 560px) {
     #abaLaudos #laudoFinalidades { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     #abaLaudos .laudo-grid button { font-size: 12.5px; padding: 9px 2px; }
@@ -2063,8 +2064,14 @@
         <input type="checkbox" id="laudoCID" style="width:16px; height:16px; accent-color: var(--accent);">
         Paciente autoriza CID no laudo
       </label>
+      <label class="toggle-acompanhante laudo-cid">
+        <input type="checkbox" id="laudoRegistro" style="width:16px; height:16px; accent-color: var(--accent);">
+        Tenho registro do acompanhamento anterior (prontuário/consultas)
+      </label>
+      <div class="hint" id="laudoRegistroHint">Sem a caixa: abre com "foi avaliado por mim nesta data", e o que é de antes entra como "Apresenta história de…".</div>
       <div class="hint oculto" id="laudoCIDHint">O laudo sai com "Autorizo a inclusão do CID neste documento." e a linha de assinatura do paciente. Registre a autorização também no prontuário.</div>
       <div class="hint">O laudo sai só com o corpo: nome, documento, data e assinatura ficam por conta do seu sistema.</div>
+      <div class="hint laudo-checklist"><b>Antes de entregar:</b> registre a consulta de hoje no prontuário (anamnese, exame físico com o achado que sustenta o CID, autorização do CID); peça a assinatura do paciente na via impressa; entregue a via original assinada (não a pré-visualização); confira se seu contato profissional aparece no documento.</div>
     </div>
 
     <div class="card">
@@ -6078,12 +6085,12 @@
   // --- Aba: Laudos (17/12/2026) ---
   var laudoFinalidade = 'laudo';
   var LAUDO_HINTS = {
-    laudo: 'Cole o pedido do paciente, os exames e o que você sabe. O que vier só do pedido aparece em "Confirme antes de assinar".',
+    laudo: 'Cole o pedido do paciente, os exames e o que você sabe. Impedimento ou incapacidade de um período passado não entra.',
     afastamento: 'Escreva as limitações e, se for o caso, quantos dias recomenda de afastamento. O laudo nunca afirma nexo com o trabalho nem incapacidade que você não escreveu: isso é do médico do trabalho e da perícia.',
     justificativa: 'Procedimento ou exame indicado, achados e o tratamento conservador que falhou (com o tempo).',
     escola: 'Restrição (educação física, esporte, muletas) e por quanto tempo.',
     posop: 'Cirurgia, data, lado, evolução e restrições ou afastamento.',
-    arma: 'Cole o pedido do paciente e os exames. O que vier só do pedido aparece em "Confirme antes de assinar". O laudo não declara aptidão para arma.',
+    arma: 'Cole o pedido do paciente e os exames. O laudo descreve a doença, os exames e a história de tratamento; não cita tiro, treinos, impedimento nem aptidão.',
     livre: 'Escreva a finalidade na caixa acima.'
   };
   var laudoHint = document.getElementById('laudoHint');
@@ -6259,6 +6266,7 @@
       finalidade: laudoFinalidade,
       finalidadeLivre: laudoFinalidade === 'livre' ? laudoFinalidadeLivre.value.trim() : '',
       autorizaCID: document.getElementById('laudoCID').checked,
+      temRegistro: document.getElementById('laudoRegistro').checked,
       dadosCaso: caso,
       examesTexto: exames,
       evolucoesTexto: evolucoes,
@@ -6271,7 +6279,7 @@
       if (texto !== null && texto !== undefined) {
         historicoLaudo = [{
           tipo: 'geracao', data: agoraIso(),
-          entrada: { finalidade: payload.finalidade + (payload.finalidadeLivre ? ' — ' + payload.finalidadeLivre : ''), autorizaCID: String(payload.autorizaCID), caso: caso, exames: exames, evolucoes: evolucoes, arquivosAnexados: String(arquivos.length) },
+          entrada: { finalidade: payload.finalidade + (payload.finalidadeLivre ? ' — ' + payload.finalidadeLivre : ''), autorizaCID: String(payload.autorizaCID), temRegistro: String(payload.temRegistro), caso: caso, exames: exames, evolucoes: evolucoes, arquivosAnexados: String(arquivos.length) },
           modelo: ultimoModeloIA, saida: texto
         }];
         renderizarLaudo(texto);
@@ -6349,6 +6357,7 @@
     ['laudoCaso', 'instrucaoAjusteLaudo', 'instrucaoAjusteLateralLaudo', 'sugestaoMudancaLaudo'].forEach(function(id) { document.getElementById(id).value = ''; });
     laudoFinalidadeLivre.value = '';
     document.getElementById('laudoCID').checked = false;
+    document.getElementById('laudoRegistro').checked = false;
     document.getElementById('laudoCIDHint').classList.add('oculto');
     laudoExames.limpar(); laudoEvolucoes.limpar();
     escolherFinalidadeLaudo('laudo');
