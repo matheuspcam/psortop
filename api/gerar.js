@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: 'Método não permitido' });
   }
 
-  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega, finalidade, finalidadeLivre, nomePaciente, idadePaciente, documentoPaciente, autorizaCID, examesTexto, evolucoesTexto } = req.body;
+  const { pin, tipoAtendimento, dadosCaso, atendimentoInicial, template, extra, acompanhante, naoDeambula, exameAmbulatorial, encaminhamentos, modo, dataHoje, imagens, resultadoAnterior, instrucaoAjuste, categoria, exemplos, pedido, tipoAtestado, diasAfastamento, diagnosticoAtestado, provedor, recusaOperar: recusaBotao, localEvolucao, casoColega, finalidade, finalidadeLivre, autorizaCID, examesTexto, evolucoesTexto } = req.body;
   // Recusa escrita nos dados ("se recusa a operar") vale como o botão marcado (29/11/2026, sugestão 4).
   const recusaOperar = recusaBotao === true || recusaCirurgiaNosDados(`${dadosCaso || ''}\n${instrucaoAjuste || ''}`);
 
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
 
   // Aba Laudos (17/12/2026): laudo/relatório médico para o paciente, a partir do caso, exames e evoluções.
   if (modo === 'laudo') {
-    const dadosLaudo = { finalidade, finalidadeLivre, nomePaciente, idadePaciente, documentoPaciente, autorizaCID: autorizaCID === true, dadosCaso, examesTexto, evolucoesTexto, dataHoje };
+    const dadosLaudo = { finalidade, finalidadeLivre, autorizaCID: autorizaCID === true, dadosCaso, examesTexto, evolucoesTexto, dataHoje };
     if (!String(dadosCaso || '').trim() && !String(examesTexto || '').trim() && !String(evolucoesTexto || '').trim() && !(Array.isArray(imagens) && imagens.length)) {
       return res.status(400).json({ erro: 'Escreva o caso ou anexe exames/evoluções.' });
     }
@@ -2000,7 +2000,10 @@ async function painelDasIAs() {
     novos.length ? `Modelos novos no Google, ainda fora da fila: ${novos.join(', ')}` : 'Modelos novos no Google: nenhum',
     '',
     'Desempenho dos últimos 30 dias (modelo · gerações · tempo mediano · % sem ajuste · falhas: tempo esgotado / cota / outras · falhas 24 h):'
-  ].concat(linhas.map(l => `- ${l.modelo}${l.posicaoFila ? ` (fila ${l.posicaoFila}º)` : ''}${l.situacao !== 'ok' ? ` [${l.situacao}]` : ''} · ${l.geracoes} ger. · ${fmt(l.medianaMs)} · ${l.semAjuste === null ? '-' : l.semAjuste + '%'} · ${l.tempoEsgotado}/${l.cota}/${l.outrasFalhas} · ${l.falhas24h}`)).join('\n');
+  ].concat(linhas.map(l => `- ${l.modelo}${l.posicaoFila ? ` (fila ${l.posicaoFila}º)` : ''}${l.situacao !== 'ok' ? ` [${l.situacao}]` : ''} · ${l.geracoes} ger. · ${fmt(l.medianaMs)} · ${l.semAjuste === null ? '-' : l.semAjuste + '%'} · ${l.tempoEsgotado}/${l.cota}/${l.outrasFalhas} · ${l.falhas24h}`))
+    // Normas dos laudos (17/12/2026): conferir a cada lote se saiu resolução nova ou mudança.
+    .concat(['', `[REVISAO DAS NORMAS DOS LAUDOS (conferidas em ${NORMAS_LAUDO_CONFERIDAS}): confira no portal do CFM (portal.cfm.org.br/buscar-normas-cfm-e-crm) se saiu resolução nova, alteração ou revogação destas normas, ou norma nova sobre documentos médicos, CID, atestado/relatório ou nexo com o trabalho. Se mudou, proponha a mudança nas regras do laudo (regrasLaudo/FINALIDADES_LAUDO em api/gerar.js) e no quadro "Base dos laudos" (index.html), e atualize NORMAS_LAUDO_CONFERIDAS.]`])
+    .concat(NORMAS_LAUDO.map(n => '- ' + n)).join('\n');
   return { fila, limiteMs: LIMITE_POR_MODELO_MS, conferidoGoogle: google && google.t || null, novos, modelos: linhas, textoClaude: texto };
 }
 
@@ -3480,57 +3483,50 @@ function montarPromptMensagem({ dadosCaso, template, dataHoje }) {
   return partes.join('\n');
 }
 
-/* ===================== LAUDOS (17/12/2026) ===================== */
-// Laudo/relatório médico pedido pelo paciente (o que ele tem, exames, tratamento). Sem cabeçalho nem assinatura:
-// o Dr. Matheus finaliza e imprime em outro sistema. Proteções médico-legais no prompt e por código
-// (posProcessarLaudo): CID só com autorização do paciente; nunca nexo causal com o trabalho (Res. CFM 2.323/2022:
-// é do médico do trabalho/perito); incapacidade e prognóstico só se o médico escreveu; nada de fato, período ou
-// tratamento fora dos dados; documento sempre com a data de hoje, mesmo falando de fatos anteriores.
+/* ===================== LAUDOS (17/12/2026; formato revisto no mesmo dia) ===================== */
+// Laudo/relatório médico pedido pelo paciente. Sai SÓ O CORPO: sem título, identificação, data, local ou assinatura
+// (o sistema do Dr. Matheus já põe nome, documento, data e assinatura). Texto corrido, sem títulos engessados:
+// abertura "Atesto, para os devidos fins, que o paciente acima identificado encontra-se em acompanhamento ortopédico
+// sob meus cuidados [desde ...]", história construída com tudo o que o médico escreveu, exames resumidos (só o
+// alterado e o que sustenta o diagnóstico), conclusão e, se autorizado, a linha final do CID.
+// Base normativa (conferida em 17/12/2026; o bloco de revisão do "Copiar tudo para o Claude" pede nova conferência):
+const NORMAS_LAUDO = [
+  'Resolução CFM 2.381/2024 (documentos médicos; substituiu a 1.658/2002): relatório médico circunstanciado com início do acompanhamento, evolução, tratamento e prognóstico; diagnóstico/CID só com autorização expressa do paciente, escrita no documento e registrada no prontuário (art. 5º §§3º-4º) — https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/2024/2381_2024.pdf',
+  'Resolução CFM 2.323/2022 (médicos que atendem o trabalhador): nexo causal com o trabalho exige critérios próprios e não é determinado pelo médico assistente — https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/2022/2323_2022.pdf',
+  'Código de Ética Médica (Res. CFM 2.217/2018), art. 80: vedado expedir documento sem ato profissional que o justifique, tendencioso ou que não corresponda à verdade — https://portal.cfm.org.br/images/PDF/cem2019.pdf'
+];
+const NORMAS_LAUDO_CONFERIDAS = '17/12/2026';
+
 const FINALIDADES_LAUDO = {
-  laudo: { nome: 'Laudo médico', regra: 'Laudo médico geral: o que o paciente tem, como chegou a esse diagnóstico, exames e tratamento feito e proposto. Sem seção de afastamento, salvo se o médico escreveu.' },
-  afastamento: { nome: 'Afastamento / INSS / perícia', regra: 'Laudo para afastamento, INSS ou perícia. Acrescente a seção "LIMITAÇÕES E RECOMENDAÇÕES" com as limitações funcionais que o médico DESCREVEU e, se ele escreveu, a recomendação de afastamento com o prazo informado, sempre como recomendação do médico assistente ("Recomendo afastamento de suas atividades laborais por 30 dias."). Nunca afirme incapacidade definitiva, total ou permanente, nem aptidão ou inaptidão para o trabalho, se o médico não escreveu: a avaliação da capacidade laborativa cabe ao médico do trabalho e à perícia. NUNCA escreva nexo causal entre a doença e o trabalho, nem que a doença é ocupacional, relacionada ou decorrente do trabalho, mesmo que o paciente diga: isso é atribuição do médico do trabalho/perito. Um acidente ocorrido no trabalho pode constar na história como fato relatado ("refere queda durante o trabalho"), sem conclusão de nexo.' },
-  justificativa: { nome: 'Justificativa de cirurgia ou exame (convênio)', regra: 'Justificativa para o convênio. Acrescente a seção "JUSTIFICATIVA" explicando por que o procedimento ou exame é indicado, com os dados objetivos informados (achados de exame, falha do tratamento conservador com o tempo informado, limitação funcional). Urgência só se o médico escreveu. Nome do procedimento como o médico informou; códigos (TUSS etc.) só se informados.' },
-  escola: { nome: 'Escola / atividade física', regra: 'Laudo para escola ou atividade física. Acrescente a seção "ORIENTAÇÕES" com a restrição informada (educação física, esporte, carga, uso de imobilização ou muletas) e o período informado. Sem prazo informado, não invente prazo.' },
-  posop: { nome: 'Pós-operatório', regra: 'Laudo pós-operatório. Destaque a cirurgia realizada, a data, o lado, a técnica e o material de síntese só se informados, a evolução e as restrições ou o afastamento informados.' },
-  arma: { nome: 'Arma de fogo (posse/CAC)', regra: 'Laudo para documentação de arma de fogo (posse/registro/CAC). Descreva o diagnóstico e o tratamento realizado no período EXATAMENTE como o médico escreveu, com as datas que ele informou. Nunca acrescente período, sessões, afastamento ou impedimento que não estejam nos dados. Não declare aptidão ou inaptidão para manuseio de arma, nem sanidade física ou mental, se o médico não escreveu.' },
+  laudo: { nome: 'Laudo médico', regra: 'Laudo médico geral: o que o paciente tem, como se chegou ao diagnóstico, exames, tratamento feito e proposto e evolução. Afastamento só se o médico escreveu.' },
+  afastamento: { nome: 'Afastamento / INSS / perícia', regra: 'Laudo para afastamento, INSS ou perícia. Depois da história e dos exames, um parágrafo com as limitações funcionais que o médico DESCREVEU e, se ele escreveu, a recomendação de afastamento com o prazo informado, sempre como recomendação do médico assistente ("Recomendo afastamento de suas atividades laborais por 30 dias."). Nunca afirme incapacidade definitiva, total ou permanente, nem aptidão ou inaptidão para o trabalho, se o médico não escreveu: a avaliação da capacidade laborativa cabe ao médico do trabalho e à perícia. NUNCA escreva nexo causal entre a doença e o trabalho, nem que a doença é ocupacional, relacionada ou decorrente do trabalho, mesmo que o paciente diga. Um acidente no trabalho pode constar como relato ("refere queda durante o trabalho"), sem conclusão de nexo.' },
+  justificativa: { nome: 'Justificativa de cirurgia ou exame (convênio)', regra: 'Justificativa para o convênio. Depois da história e dos exames, um parágrafo explicando por que o procedimento ou exame é indicado, com os dados objetivos informados (achados de exame, falha do tratamento conservador com o tempo informado, limitação funcional). Urgência só se o médico escreveu. Nome do procedimento como o médico informou; códigos (TUSS etc.) só se informados.' },
+  escola: { nome: 'Escola / atividade física', regra: 'Laudo para escola ou atividade física. Termine com um parágrafo de orientação com a restrição informada (educação física, esporte, carga, imobilização, muletas) e o período informado. Sem prazo informado, não invente prazo.' },
+  posop: { nome: 'Pós-operatório', regra: 'Laudo pós-operatório. A abertura diz que o paciente foi submetido, sob meus cuidados, à cirurgia (com a data e o lado); técnica e material de síntese só se informados; depois a evolução e as restrições ou o afastamento informados.' },
+  arma: { nome: 'Arma de fogo (posse/CAC)', regra: 'Laudo para documentação de arma de fogo (posse/registro/CAC). Descreva o quadro, os exames e o tratamento com tudo o que o médico escreveu. Período de tratamento ou de restrição só como o médico afirmou ter acompanhado; o que veio do paciente entra como relato ("Segundo seu relato, ..."). Pedido do paciente para fazer o atestado, conversa e favor NUNCA entram no texto. Não declare aptidão ou inaptidão para manuseio de arma, nem sanidade física ou mental, se o médico não escreveu.' },
   livre: { nome: 'Outra finalidade', regra: 'Use a finalidade informada pelo médico para escolher o foco do texto, sem acrescentar conclusões que ele não escreveu.' }
 };
 
 function regrasLaudo() {
   return `REGRAS DO LAUDO:
-- Português do Brasil, linguagem médica formal, objetiva e clara para leigos e para quem vai receber o documento (empresa, INSS, convênio, escola). Frases completas; nada de abreviações de plantão (HD, QD, HPMA, MID etc. viram palavras por extenso).
-- Formato de saída (texto puro, sem markdown, sem asteriscos):
-LAUDO MÉDICO
-
-Paciente: [nome]   (acrescente na mesma linha "Idade: X anos" e "Documento: Y" só se informados)
-
-HISTÓRICO CLÍNICO
-[parágrafos em ordem cronológica, cada fato e cada data uma vez]
-
-EXAMES COMPLEMENTARES
-[um parágrafo por exame, começando pelo tipo e pela data; números e achados exatamente como no laudo do exame; nunca contradiga o laudo]
-
-DIAGNÓSTICO
-[diagnóstico com lado e localização, nas palavras do médico em linguagem formal]
-
-TRATAMENTO
-[tratamento já realizado e o proposto, como informado]
-
-[seção própria da finalidade, quando a regra da finalidade mandar]
-
-Data de emissão: [data de hoje]
-- Seção sem nenhum dado (ex: nenhum exame informado) sai inteira; não escreva "não informado".
-- NÃO INVENTE: nenhum fato, data, período, sessão, exame, medida, cirurgia, prognóstico ou recomendação que não esteja nos dados, nos exames ou nas evoluções. Faltou algo essencial (ex: nome do paciente, diagnóstico): aviso curto no topo, linha começando com "⚠️ ", e o texto segue sem lacuna.
-- CID: siga a linha CID enviada junto com os dados (só entra com autorização do paciente; sem autorização, nenhum código de doença em lugar nenhum).
-- NEXO COM O TRABALHO: nunca escreva nexo causal, doença ocupacional ou doença relacionada/decorrente do trabalho (atribuição do médico do trabalho/perito, Res. CFM 2.323/2022).
-- INCAPACIDADE E PROGNÓSTICO: só se o médico escreveu, e como recomendação dele, nunca como conclusão definitiva.
-- Sem cabeçalho de hospital, sem local, sem assinatura, sem nome ou CRM do médico, sem linha para assinar: o médico finaliza em outro sistema.
-- A data do documento é sempre a data de hoje, mesmo quando o laudo descreve fatos anteriores; nunca use data antiga como data de emissão.
-- Devolva só o texto do laudo (e os avisos no topo, se houver), sem comentários.`;
+- Português do Brasil, linguagem médica formal, clara para quem vai receber o documento (empresa, INSS, convênio, escola, órgão público). Nada de abreviação de plantão (HD, QD, HPMA, MID etc. viram palavras por extenso).
+- SÓ O CORPO DO TEXTO: sem título ("LAUDO MÉDICO"), sem nome, idade ou documento do paciente, sem data de emissão, local, cabeçalho, assinatura, nome ou CRM do médico. O sistema do médico já põe tudo isso.
+- Texto corrido, em parágrafos, SEM títulos de seção. Não é formulário engessado: adapte a ordem e o tamanho ao caso. Ordem natural:
+  1. ABERTURA (sempre a primeira frase): "Atesto, para os devidos fins, que o paciente acima identificado encontra-se em acompanhamento ortopédico sob meus cuidados" + "desde [mês/ano ou ano]" SÓ se o médico informou quando começou + o motivo ("por quadro de ..."). Variações: acompanhamento já encerrado → "esteve em acompanhamento ortopédico sob meus cuidados de [início] a [fim]"; atendimento único → "foi atendido por mim em [data]"; cirurgia → "foi submetido, sob meus cuidados, a [cirurgia] em [data]". Sempre "sob meus cuidados" (nunca "sob minha supervisão" ou "responsabilidade").
+  2. HISTÓRIA: construa com TODAS as informações do médico (sintomas, irradiação, crises, tempo de doença, como foi feito o diagnóstico, tratamentos e duração, evolução, repercussão nas atividades). O que o médico afirma como dele é escrito como dele ("acompanho", "orientei", "prescrevi"). O que veio do paciente (inclusive mensagens dele coladas nos dados) entra como relato: "Segundo seu relato, ..." / "Refere que ...". Pedido do paciente para fazer o documento, favor ou conversa sobre o atestado NUNCA aparecem.
+  3. EXAMES: um parágrafo curto por exame, começando pelo tipo, o segmento e a data entre parênteses ("Ressonância magnética da coluna cervical (06/02/2024): ..."), em ordem cronológica. Só o que está ALTERADO e o que sustenta o diagnóstico/CID; achados normais e sem relação com o caso ficam de fora. Números e níveis exatamente como no laudo do exame; nunca contradiga o laudo.
+  4. CONCLUSÃO: um parágrafo que amarra o quadro (natureza da doença e o que os exames e o acompanhamento documentam). Só o que os dados sustentam.
+  5. Parágrafo próprio da finalidade, quando a regra da finalidade mandar.
+  6. CID: ver a linha CID enviada com os dados.
+- NÃO INVENTE: nenhum fato, data, período, sessão, exame, medida, cirurgia, prognóstico ou recomendação fora dos dados, exames e evoluções. Período de tratamento ou restrição só como o médico afirmou.
+- NEXO COM O TRABALHO: nunca nexo causal, doença ocupacional ou doença relacionada/decorrente do trabalho (atribuição do médico do trabalho/perito).
+- INCAPACIDADE E PROGNÓSTICO: só se o médico escreveu, e como recomendação dele.
+- AVISOS: se faltar algo essencial ou se algum dado pedido não puder entrar, no máximo duas linhas no topo, cada uma começando com "⚠️ " e com até 15 palavras, sem citar lei, artigo nem dar sermão (ex.: "⚠️ Período de 2025 não entrou: sem avaliação sua descrita nesse período"). Depois, linha em branco e o laudo.
+- Devolva só os avisos (se houver) e o corpo do laudo, sem comentários.`;
 }
 
 function montarPromptSistemaLaudo() {
-  return `Você é um assistente do Dr. Matheus, ortopedista, e redige LAUDOS MÉDICOS que os pacientes pedem (o que o paciente tem, exames, tratamento), a partir dos dados corridos e telegráficos que ele digita, dos exames e das evoluções anteriores coladas ou anexadas. Interprete os dados brutos e reescreva em linguagem formal; nunca cole o texto cru.
+  return `Você é um assistente do Dr. Matheus, ortopedista, e redige LAUDOS/RELATÓRIOS MÉDICOS que os pacientes pedem, a partir dos dados corridos e telegráficos que ele digita, dos exames e das evoluções coladas ou anexadas. Interprete os dados brutos e escreva um texto rico, bem encadeado e formal, com cara de laudo de especialista; nunca cole o texto cru.
 
 ${regrasLaudo()}`;
 }
@@ -3545,11 +3541,9 @@ function dataDeHojeCurta(dataHoje) {
 function montarPromptLaudo(d) {
   const f = FINALIDADES_LAUDO[d.finalidade] || FINALIDADES_LAUDO.laudo;
   const partes = [];
-  partes.push(`DATA DE HOJE (data de emissão do laudo): ${dataDeHojeCurta(d.dataHoje)}`);
+  partes.push(`DATA DE HOJE (só para interpretar "há X meses", "ano passado" etc.; não escreva data de emissão): ${dataDeHojeCurta(d.dataHoje)}`);
   partes.push(`\nFINALIDADE: ${f.nome}${d.finalidade === 'livre' && d.finalidadeLivre ? ' — ' + d.finalidadeLivre : ''}\n${f.regra}`);
-  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. Inclua o CID-10 do diagnóstico entre parênteses na seção DIAGNÓSTICO (use o informado; sem código informado, o mais adequado ao diagnóstico).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
-  const id = [d.nomePaciente && `Nome: ${d.nomePaciente}`, d.idadePaciente && `Idade: ${d.idadePaciente}`, d.documentoPaciente && `Documento: ${d.documentoPaciente}`].filter(Boolean);
-  partes.push(`\nIDENTIFICAÇÃO:\n${id.length ? id.join('\n') : '(não informada; tente achar o nome nos dados do caso)'}`);
+  partes.push(`\nCID: ${d.autorizaCID ? 'o paciente AUTORIZOU o CID. NÃO escreva o código no meio do texto: a ÚLTIMA linha do laudo é exatamente "CID-10: [código]. Diagnóstico informado a pedido e com autorização expressa do paciente." (use o código informado; sem código informado, o mais adequado ao diagnóstico, por exemplo M50.1 para hérnia discal cervical com radiculopatia e M50.2 sem radiculopatia).' : 'o paciente NÃO autorizou o CID. Não escreva CID nem código de doença em lugar nenhum.'}`);
   if (String(d.dadosCaso || '').trim()) partes.push(`\nO CASO (escrito pelo médico, corrido):\n${d.dadosCaso}`);
   if (String(d.examesTexto || '').trim()) partes.push(`\nEXAMES:\n${d.examesTexto}`);
   if (String(d.evolucoesTexto || '').trim()) partes.push(`\nEVOLUÇÕES E ATENDIMENTOS ANTERIORES (copiados do sistema):\n${d.evolucoesTexto}`);
@@ -3557,16 +3551,31 @@ function montarPromptLaudo(d) {
   return partes.join('\n');
 }
 
+const RE_CID = /\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/;
 function posProcessarLaudo(texto, d) {
   d = d || {};
   const fontes = [d.dadosCaso, d.examesTexto, d.evolucoesTexto, d.instrucaoAjuste, d.finalidadeLivre].map(x => String(x || '')).join('\n');
   let t = preposicaoDoSegmento(limparCaracteresEstranhos(corrigirEspanholETipos(corrigirIngles(String(texto || '')))));
   t = t.replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/^#+\s*/gm, '');
-  if (!d.autorizaCID) {
-    t = t.replace(/^[ \t]*CID(?:[- ]?10)?\s*:[^\n]*\n?/gim, '');
-    t = t.replace(/\s*[(\[]\s*(?:CID(?:[- ]?10)?\s*:?\s*)?[A-TV-Z]\d{2}(?:\.\d{1,2})?(?:\s*[,/;e]\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?)*\s*[)\]]/g, '');
-    t = t.replace(/[,;]?\s*CID(?:[- ]?10)?\s*:?\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?/gi, '');
-  }
+  // Só o corpo: sem título, identificação, data, local, assinatura (17/12/2026).
+  t = t.replace(/^[ \t]*(?:LAUDO M[ÉE]DICO|RELAT[ÓO]RIO M[ÉE]DICO(?: CIRCUNSTANCIADO)?|ATESTADO M[ÉE]DICO)[ \t]*$/gim, '');
+  t = t.replace(/^[ \t]*(?:Paciente|Nome|Idade|Documento|CPF|RG)[ \t]*:[^\n]*$/gim, '');
+  t = t.replace(/^[ \t]*(?:Data(?: de emiss[ãa]o)?|Emitido em)\s*:[^\n]*$/gim, '');
+  t = t.replace(/^[ \t]*[A-ZÀ-Ý][a-zà-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,3}\s*,\s*\d{1,2}\s+de\s+\w+\s+de\s+\d{4}\.?\s*$/gm, '');
+  t = t.replace(/^[ \t]*(?:_{3,}.*|Assinatura.*|(?:Dr|Dra)\.?\s+[A-ZÀ-Ý][^\n]*|CRM\b[^\n]*|RQE\b[^\n]*|Atenciosamente,?\s*|M[ée]dico respons[áa]vel.*)$/gm, '');
+  // Títulos de seção soltos (o texto é corrido).
+  t = t.replace(/^[ \t]*(?:HIST[ÓO]RICO CL[ÍI]NICO|HIST[ÓO]RIA CL[ÍI]NICA|EXAMES COMPLEMENTARES|EXAMES|DIAGN[ÓO]STICO|TRATAMENTO|CONCLUS[ÃA]O|LIMITA[ÇC][ÕO]ES E RECOMENDA[ÇC][ÕO]ES|JUSTIFICATIVA|ORIENTA[ÇC][ÕO]ES)[ \t]*:?[ \t]*$/gm, '');
+  // CID: sem autorização, nenhum código; com autorização, uma linha final padronizada.
+  const codigos = [];
+  t = t.replace(/^[ \t]*CID(?:[- ]?10)?\s*:([^\n]*)$/gim, (m, resto) => { const c = resto.match(new RegExp(RE_CID.source, 'g')); if (c) codigos.push(...c); return ''; });
+  // Entre parênteses: com "CID" sempre; sem "CID", só código com ponto ou letra que não seja de vértebra (C, T, L, S),
+  // para não apagar "(T12)" ou "(L4-L5)".
+  t = t.replace(/\s*[(\[]\s*(CID(?:[- ]?10)?\s*:?\s*)?([A-TV-Z]\d{2}(?:\.\d{1,2})?(?:\s*[,/;e]\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?)*)\s*[)\]]/g, (m, rot, c) => {
+    const lista = c.match(new RegExp(RE_CID.source, 'g')) || [];
+    if (!rot && !lista.every(x => /\./.test(x) || !/^[CTLS]/.test(x))) return m;
+    codigos.push(...lista); return '';
+  });
+  t = t.replace(/[,;]?\s*CID(?:[- ]?10)?\s*:?\s*([A-TV-Z]\d{2}(?:\.\d{1,2})?)/gi, (m, c) => { codigos.push(c); return ''; });
   // Frases com conclusão que o médico assistente não faz (nexo sempre; incapacidade/inaptidão só se ele escreveu).
   const frases = /[^.!?\n]*(?:[.!?]+|(?=\n)|$)/g;
   const temNasFontes = re => re.test(fontes);
@@ -3579,13 +3588,21 @@ function posProcessarLaudo(texto, d) {
     const fica = partes.filter(f => !proibidas.some(re => re.test(f)));
     return fica.length === partes.length ? linha : fica.join('').replace(/\s{2,}/g, ' ').trim() || '\u0000';
   }).filter(l => l !== '\u0000').join('\n');
-  // Sem assinatura, CRM, local ou linha para assinar.
-  t = t.replace(/^[ \t]*(?:_{3,}.*|Assinatura.*|(?:Dr|Dra)\.?\s+[A-ZÀ-Ý][^\n]*|CRM\b[^\n]*|RQE\b[^\n]*|Atenciosamente,?\s*|M[ée]dico respons[áa]vel.*)$/gm, '');
-  // Data de emissão sempre a de hoje.
-  const hoje = dataDeHojeCurta(d.dataHoje);
-  t = t.replace(/^[ \t]*(?:Data(?: de emiss[ãa]o)?|Emitido em)\s*:[^\n]*$/gim, '');
-  t = t.replace(/^[ \t]*(?:S[ãa]o Paulo|Guarulhos|Santo Andr[ée])\s*,\s*\d{1,2}\s+de\s+\w+\s+de\s+\d{4}\.?\s*$/gim, '');
-  t = t.replace(/\n{3,}/g, '\n\n').trim() + `\n\nData de emissão: ${hoje}`;
+  // Avisos: no máximo 2 linhas curtas, sem citação de lei.
+  let nAvisos = 0;
+  t = t.replace(/^[ \t]*⚠️[^\n]*$/gm, l => {
+    nAvisos++;
+    if (nAvisos > 2) return '';
+    let a = l.replace(/\s*\((?:[^()]*\b(?:art\.?|artigo|Resolu[çc][ãa]o|C[óo]digo)\b[^()]*)\)/gi, '');
+    const primeira = a.match(/^[ \t]*⚠️[^.!?]*[.!?]?/);
+    return (primeira ? primeira[0] : a).trim();
+  });
+  t = t.replace(/\n{3,}/g, '\n\n').trim();
+  if (d.autorizaCID) {
+    const unicos = Array.from(new Set(codigos.map(c => c.toUpperCase())));
+    if (unicos.length) t += `\n\nCID-10: ${unicos.join(', ')}. Diagnóstico informado a pedido e com autorização expressa do paciente.`;
+    else if (!/^CID-10:/m.test(t)) t = '⚠️ CID autorizado, mas o código não saiu; informe o código e ajuste\n\n' + t;
+  }
   return t;
 }
 

@@ -215,13 +215,15 @@
   .laudo-input { width: 100%; box-sizing: border-box; padding: 9px 12px; font-size: 14px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--panel); color: var(--ink); font-family: var(--sans); }
   .laudo-input:focus { outline: none; border-color: var(--accent); }
   #laudoFinalidadeLivre { margin-top: 8px; }
-  .laudo-ident { display: grid; grid-template-columns: 1fr 90px 1fr; gap: 8px; }
+  .laudo-base summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .laudo-base-data { font-weight: 400; font-size: 11.5px; color: var(--ink-dim); margin-left: 6px; }
+  .laudo-base ul { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }
+  .laudo-base li { margin-bottom: 6px; }
+  .laudo-base a { color: var(--accent); font-weight: 600; }
   .laudo-cid { margin-top: 10px; justify-content: flex-start; }
   @media (max-width: 560px) {
     #abaLaudos #laudoFinalidades { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     #abaLaudos .laudo-grid button { font-size: 12.5px; padding: 9px 2px; }
-    .laudo-ident { grid-template-columns: 1fr 80px; }
-    .laudo-ident #laudoDocumento { grid-column: 1 / -1; }
   }
 
   /* Textos prontos: barra fixa com um botão por seção e busca (17/12/2026) */
@@ -1729,7 +1731,7 @@
       Mensagens
     </button>
     <button type="button" class="nav-btn" data-aba="laudos">
-      <svg class="nav-icone-img" viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))"><rect width="34" height="34" rx="8" fill="#2f6f9f"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6.5h8.5l4.5 4.5v16.5H11z"/><path d="M19.5 6.5V11H24"/><path d="M14 16h7M14 19.5h7M14 23h4.5"/></g></svg>
+      <svg class="nav-icone-img" viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))"><rect width="34" height="34" rx="8" fill="#17734f"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6.5h8.5l4.5 4.5v16.5H11z"/><path d="M19.5 6.5V11H24"/><path d="M14 16h7M14 19.5h7M14 23h4.5"/></g></svg>
       Laudos
     </button>
     <button type="button" class="nav-btn" data-aba="prontos">
@@ -2031,6 +2033,16 @@
 
   <!-- Aba Laudos (17/12/2026): laudo médico que o paciente pede. Sem cabeçalho nem assinatura (finaliza em outro sistema). -->
   <div id="abaLaudos" class="oculto">
+    <!-- Base normativa dos laudos (17/12/2026). Conferir a cada lote junto com a revisão das IAs (NORMAS_LAUDO em api/gerar.js). -->
+    <details class="card laudo-base">
+      <summary>Base dos laudos <span class="laudo-base-data">conferida em 17/12/2026</span></summary>
+      <ul>
+        <li><a href="https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/2024/2381_2024.pdf" target="_blank" rel="noopener">Resolução CFM 2.381/2024</a> — documentos médicos (substituiu a 1.658/2002). Relatório circunstanciado: início do acompanhamento, evolução, tratamento e prognóstico. CID só com autorização expressa do paciente, escrita no documento e registrada no prontuário.</li>
+        <li><a href="https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/2022/2323_2022.pdf" target="_blank" rel="noopener">Resolução CFM 2.323/2022</a> — nexo causal com o trabalho tem critérios próprios e não é do médico assistente (médico do trabalho/perito).</li>
+        <li><a href="https://portal.cfm.org.br/images/PDF/cem2019.pdf" target="_blank" rel="noopener">Código de Ética Médica, art. 80</a> — documento só sobre ato profissional que o justifique e que corresponda à verdade.</li>
+      </ul>
+    </details>
+
     <div class="card">
       <span class="label">Finalidade</span>
       <div class="tpl-grid laudo-grid" id="laudoFinalidades">
@@ -2047,19 +2059,12 @@
       </div>
       <input type="text" id="laudoFinalidadeLivre" class="laudo-input oculto" placeholder="Para quê? (ex: viagem, academia, advogado)" autocomplete="off">
       <div class="hint" id="laudoHint"></div>
-    </div>
-
-    <div class="card">
-      <span class="label">Paciente</span>
-      <div class="laudo-ident">
-        <input type="text" id="laudoNome" class="laudo-input" placeholder="Nome completo" autocomplete="off">
-        <input type="text" id="laudoIdade" class="laudo-input laudo-curto" placeholder="Idade" autocomplete="off">
-        <input type="text" id="laudoDocumento" class="laudo-input" placeholder="Documento (opcional)" autocomplete="off">
-      </div>
       <label class="toggle-acompanhante laudo-cid">
         <input type="checkbox" id="laudoCID" style="width:16px; height:16px; accent-color: var(--accent);">
         Paciente autoriza CID no laudo
       </label>
+      <div class="hint oculto" id="laudoCIDHint">Registre a autorização também no prontuário.</div>
+      <div class="hint">O laudo sai só com o corpo: nome, documento, data e assinatura ficam por conta do seu sistema.</div>
     </div>
 
     <div class="card">
@@ -6106,6 +6111,9 @@
     });
   });
   escolherFinalidadeLaudo('laudo');
+  document.getElementById('laudoCID').addEventListener('change', function() {
+    document.getElementById('laudoCIDHint').classList.toggle('oculto', !this.checked);
+  });
 
   // Cards de exames (data + tipo + laudo/arquivo) e de evoluções (data + texto/arquivo), como no prontuário.
   function criarListaCardsLaudo(idLista, idBotao, comTipo, rotulo, placeholder) {
@@ -6250,9 +6258,6 @@
       template: 'laudo',
       finalidade: laudoFinalidade,
       finalidadeLivre: laudoFinalidade === 'livre' ? laudoFinalidadeLivre.value.trim() : '',
-      nomePaciente: document.getElementById('laudoNome').value.trim(),
-      idadePaciente: document.getElementById('laudoIdade').value.trim(),
-      documentoPaciente: document.getElementById('laudoDocumento').value.trim(),
       autorizaCID: document.getElementById('laudoCID').checked,
       dadosCaso: caso,
       examesTexto: exames,
@@ -6264,7 +6269,6 @@
 
     chamarApiLaudo(payload).then(function(texto) {
       if (texto !== null && texto !== undefined) {
-        // Histórico para "Salvar sugestão": sem nome, idade e documento do paciente.
         historicoLaudo = [{
           tipo: 'geracao', data: agoraIso(),
           entrada: { finalidade: payload.finalidade + (payload.finalidadeLivre ? ' — ' + payload.finalidadeLivre : ''), autorizaCID: String(payload.autorizaCID), caso: caso, exames: exames, evolucoes: evolucoes, arquivosAnexados: String(arquivos.length) },
@@ -6342,9 +6346,10 @@
   });
 
   function resetarLaudo() {
-    ['laudoNome', 'laudoIdade', 'laudoDocumento', 'laudoCaso', 'instrucaoAjusteLaudo', 'instrucaoAjusteLateralLaudo', 'sugestaoMudancaLaudo'].forEach(function(id) { document.getElementById(id).value = ''; });
+    ['laudoCaso', 'instrucaoAjusteLaudo', 'instrucaoAjusteLateralLaudo', 'sugestaoMudancaLaudo'].forEach(function(id) { document.getElementById(id).value = ''; });
     laudoFinalidadeLivre.value = '';
     document.getElementById('laudoCID').checked = false;
+    document.getElementById('laudoCIDHint').classList.add('oculto');
     laudoExames.limpar(); laudoEvolucoes.limpar();
     escolherFinalidadeLaudo('laudo');
     resultadoCardLaudo.classList.remove('show'); avisoCardLaudo.classList.remove('show'); erroLaudo.classList.remove('show');
